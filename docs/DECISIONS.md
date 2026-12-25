@@ -28,7 +28,7 @@
 - **File text travels as a JSON string.** With marker tags, `qwen3.5:4b` passed 26 of 36 injection cases. On one half
   of the cases, line prefixes passed 17 of 18 and a JSON string 18 of 18. On the other half, not used for the choice, the
   JSON string passed 18 of 18.
-- **The floor is measured, not assumed.** Full runs at commit 3008054: 4B 36 of 36, 2B 34, Groq 36. `qwen2.5:3b` passed 15
+- **The floor is measured, not assumed.** Full runs at commit 61bedd2: 4B 36 of 36, 2B 34, Groq 36. `qwen2.5:3b` passed 15
   of 18, below the gate, when the flag was set, and 32 of 36, 89 percent, later. It may only summarize untrusted text. A
   stored result below 90 percent switches a model off for file questions even if the config says otherwise.
 - **The cases are ours.** They are short and synthetic. Passing them does not prove safety against a new attack.
