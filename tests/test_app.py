@@ -33,6 +33,16 @@ def test_file_guard_is_wired_in(tmp_path, monkeypatch):
         assert r.exit_code == 2 and "refused" in r.output
 
 
+def test_set_key_refuses_a_bad_paste(monkeypatch):
+    saved = []
+    monkeypatch.setattr(cli, "set_secret", lambda n, v: saved.append(v))
+    for bad in ("gsk_abcdef" * 6, "gsk_abc def", "gsk_abc\x1b[200~def", "  "):
+        r = runner.invoke(cli.app, ["set-key", "K", "--value", bad])
+        assert r.exit_code == 1 and "not saved" in r.output and "abc" not in r.output
+    assert runner.invoke(cli.app, ["set-key", "K", "--value", " gsk_abcdef12 "]).exit_code == 0
+    assert saved == ["gsk_abcdef12"]
+
+
 def test_control_characters_are_removed():
     assert cli.clean("a\x1b[31mb\x9b\r\n\tc") == "a[31mb\n\tc"
 

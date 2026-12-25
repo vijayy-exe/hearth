@@ -513,14 +513,22 @@ def clear_cache():
 
 
 @app.command("set-key")
-def set_key(name: str, value: str = typer.Option(..., prompt=True, hide_input=True)):
+def set_key(
+    name: str,
+    value: str = typer.Option(..., prompt="Paste once, nothing will show, then press Return", hide_input=True),
+):
     """Store an API key in macOS Keychain, e.g. ask set-key GROQ_API_KEY"""
+    value = value.strip()
+    if not value or not value.isascii() or not value.isprintable() or " " in value:
+        raise fail("not saved: the value is empty or has spaces or stray characters. Run it again and paste once")
+    if len(value) > 8 and value.count(value[:4]) > 1:
+        raise fail("not saved: the value looks pasted more than once. Run it again and paste once")
     try:
         set_secret(name, value)
     except (RuntimeError, ValueError) as e:
         raise fail(str(e)) from e
     Session().store.audit(f"key saved {name}")
-    typer.echo(f"saved {name} to Keychain")
+    typer.echo(f"saved {name} to Keychain ({len(value)} characters)")
 
 
 @app.command()
