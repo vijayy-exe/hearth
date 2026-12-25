@@ -160,6 +160,7 @@ def build(s: Session, body: Send) -> tuple[Question, list[str]]:
 async def stream(body: Send, hub: Daemon):
     """Answer as server sent events. Closing the page stops the model."""
     hub.active += 1
+    hub.served += 1
     s = None
     try:
         s = Session()
@@ -598,7 +599,11 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
     @app.get("/docs")
     @app.get("/docs/{name}")
     async def docs(name: str = "README.md"):
-        pages = {p.name: p for p in [DOCS_DIR.parent / "README.md", *sorted(DOCS_DIR.glob("*.md"))] if p.exists()}
+        pages = {
+            p.name: p
+            for p in [DOCS_DIR.parent / "README.md", DOCS_DIR.parent / "CHANGELOG.md", *sorted(DOCS_DIR.glob("*.md"))]
+            if p.exists()
+        }
         if name not in pages:
             raise HTTPException(404, "no such page")
         with opened() as s:
@@ -619,8 +624,9 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                         now = live(s)
                     yield sse("live", now) if now != last else ": still here\n\n"
                     last = now
+                    pause = 6 if s.db_key else 2  # an encrypted database needs a Keychain lookup each time
                     with contextlib.suppress(TimeoutError):
-                        await asyncio.wait_for(hub.stop.wait(), 2)
+                        await asyncio.wait_for(hub.stop.wait(), pause)
             finally:
                 hub.active -= 1
                 hub.last_use = time.time()

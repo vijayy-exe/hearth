@@ -4,6 +4,7 @@ __pycache__/
 *.db-wal
 *.db-shm
 .env*
+dist/
 
 .mypy_cache/
 .pytest_cache/

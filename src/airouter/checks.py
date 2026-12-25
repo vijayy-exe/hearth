@@ -8,6 +8,7 @@ import time
 from pydantic import BaseModel
 
 from . import client, jobs, secrets
+from .config import db_path
 from .policy.engine import check
 from .providers.base import ProviderError
 from .session import Session, data_dir
@@ -65,7 +66,7 @@ async def run_all(s: Session, daemon: bool = True) -> list[Check]:
     row = s.store.db.execute("PRAGMA quick_check").fetchone()
     add("database", row[0] == "ok", "sound" if row[0] == "ok" else "damaged", "ask backup restore")
     add("audit log", s.store.verify_audit(), "hash chain checked", "someone changed the log, compare it with a backup")
-    encrypted = crypto.is_encrypted(data_dir() / "ai-router.db")
+    encrypted = crypto.is_encrypted(db_path())
     add("encryption", True if encrypted else None, "on" if encrypted else "off, turn on with: ask encrypt")
     kept = [p for p in backup.listing(s.backup_dir) if backup.DAILY.fullmatch(p.name)]
     if not kept:

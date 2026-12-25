@@ -58,6 +58,7 @@
 - **Embedding model: `nomic-embed-text`.** Measured with `ask search-bench` on 24 questions, 12 of them reworded to share
   few words with the docs. Top six: keywords 18, with nomic 22, with embeddinggemma 22. First place: 8, 10, 10. They tie,
   so the smaller download wins. On the 12 plain questions alone, keywords did one better in the top six.
+  With the longer docs of 1.1.0 the top six are 13 for keywords and 20 with nomic.
 - **Antigravity** has an official headless command, `agy -p`, in its docs. It is not installed here and open issues
   report that it hangs or prints nothing under another program, so its entry is unverified and off.
 
@@ -76,3 +77,17 @@
 - **The cost avoided has no default price.** Sources found on 2026-12-25 disagreed about Groq's price and its pricing page
   could not be read, so the account holder enters one with its source.
 - **Models can be switched off on the page but not on.** Turning one on needs its limits read first, by hand.
+
+# Phase D decisions, 2026-12-25
+
+- **Hearth is the product name, `ask` stays the short command.** `hearth` does the same. The Python package is still
+  `airouter`, and Keychain items are still filed under `ai-router`, because renaming them would only risk the keys.
+- **Data moves by renaming the folder,** which is one step on the same disk. It is refused while anything uses the
+  database, and nothing is ever moved onto newer data.
+- **Shipped settings are neutral.** The account holder's review dates and the Groq switch moved to `~/.config/hearth`, so
+  nobody inherits a billing check they did not make.
+- **Updates come from a folder or a file on this Mac.** Hearth never downloads itself. A checksum shows that a file
+  arrived whole. It does not prove who made it, unless you got the checksum from someone you trust.
+- **`init` never installs Ollama** and asks before each download, cloud model and login item.
+- **The name `hearth` is taken on PyPI** by another project, seen 2026-12-25. Install from this folder or a release file,
+  never with `uv tool install hearth`.

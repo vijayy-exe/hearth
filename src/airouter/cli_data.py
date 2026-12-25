@@ -8,7 +8,8 @@ from pathlib import Path
 
 import typer
 
-from .config import find_config_dir, set_fields
+from . import cli_service as service
+from .config import db_path, find_config_dir, set_fields
 from .policy.engine import check
 from .secrets import delete_secret, get_secret, set_secret
 from .session import DB_KEY, Session, app, confirm, data_dir, fail
@@ -77,7 +78,7 @@ def billing(action: str = typer.Argument("show", help="show or confirm")):
 @app.command()
 def encrypt(off: bool = typer.Option(False, "--off", help="Go back to an unencrypted database")):
     """Encrypt the database and indexed text, with a key kept in the Keychain."""
-    path = data_dir() / "ai-router.db"
+    path = db_path()
     if not path.exists():
         Session()
     now = crypto.is_encrypted(path)
@@ -103,6 +104,7 @@ def encrypt(off: bool = typer.Option(False, "--off", help="Go back to an unencry
             set_secret(DB_KEY, key)
             if get_secret(DB_KEY) != key:  # never encrypt with a key that cannot be read back
                 raise crypto.CryptoError("the Keychain did not return the key it was given")
+        service.stop()  # an open dashboard would keep the database in use
         crypto.convert(path, key if off else None, None if off else key)
         Store(path, None if off else key).audit("database decrypted" if off else "database encrypted")
     except (crypto.CryptoError, RuntimeError, *crypto.ERRORS) as e:
@@ -156,6 +158,7 @@ def wipe():
         "This cannot be undone."
     ):
         raise fail("nothing deleted")
+    service.stop()
     with (folder / "worker.lock").open("w") as f:
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)

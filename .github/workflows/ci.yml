@@ -1,0 +1,20 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: make check
+      - run: make audit
+      - run: make sbom
+      - name: installs as a tool
+        run: |
+          uv build --wheel
+          uv tool install dist/hearth-*.whl
+          hearth version
+          hearth init --check

@@ -9,19 +9,42 @@ from pathlib import Path
 
 from .types import ModelEntry
 
-PROJECT_CONFIG = Path(__file__).resolve().parents[2] / "config"
-DOCS_DIR = PROJECT_CONFIG.parent / "docs"
+_CHECKOUT = Path(__file__).resolve().parents[2]
+CHECKOUT = (_CHECKOUT / "config" / "allowlist.toml").exists()  # False once installed as a tool
+ROOT = _CHECKOUT if CHECKOUT else Path(__file__).parent / "_files"
+PROJECT_CONFIG = ROOT / "config"
+DOCS_DIR = ROOT / "docs"
+
+
+def user_config() -> Path:
+    return Path.home() / ".config" / "hearth"
+
+
+def data_dir() -> Path:
+    """AIROUTER_DATA, then ~/.local/share/hearth. The folder used before 1.1 counts until `ask init` moves it."""
+    if env := os.environ.get("AIROUTER_DATA"):
+        return Path(env)
+    share = Path.home() / ".local" / "share"
+    old = share / "ai-router"
+    return old if old.exists() and not (share / "hearth").exists() else share / "hearth"
+
+
+def db_path() -> Path:
+    new, old = data_dir() / "hearth.db", data_dir() / "ai-router.db"
+    return old if old.exists() and not new.exists() else new
 
 
 def find_config_dir() -> Path:
-    """AIROUTER_CONFIG, then ~/.config/ai-router, then this project.
+    """AIROUTER_CONFIG, then ~/.config/hearth, then its name before 1.1, then the shipped defaults.
 
     The current directory is never searched: a cloned repository could otherwise ship its own allowlist.
     """
     if env := os.environ.get("AIROUTER_CONFIG"):
         return Path(env).expanduser()
-    user = Path.home() / ".config" / "ai-router"
-    return user if (user / "allowlist.toml").exists() else PROJECT_CONFIG
+    for d in (user_config(), user_config().with_name("ai-router")):
+        if (d / "allowlist.toml").exists():
+            return d
+    return PROJECT_CONFIG
 
 
 def load_toml(path: Path) -> dict:

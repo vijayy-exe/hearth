@@ -13,6 +13,7 @@ from pathlib import Path
 import typer
 
 from . import client, daemon, secrets
+from .config import db_path
 from .session import Session, app, clean, confirm, data_dir, fail
 from .store import backup, crypto
 
@@ -196,7 +197,7 @@ def backup_restore(
         raise fail("nothing changed")
     stop()
     try:
-        undo = backup.restore(data_dir() / "ai-router.db", chosen, key)
+        undo = backup.restore(db_path(), chosen, key)
     except (OSError, crypto.CryptoError, *crypto.ERRORS) as e:
         raise fail(str(e)) from e
     Session().store.audit(f"restored {chosen.name}")

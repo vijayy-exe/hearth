@@ -5,6 +5,7 @@ import json
 import sys
 import time
 import uuid
+from importlib import metadata
 from pathlib import Path
 
 import typer
@@ -409,12 +410,18 @@ def set_key(
 
 
 @app.command()
+def version():
+    """Print the version."""
+    typer.echo(metadata.version("hearth"))
+
+
+@app.command()
 def config():
     """Show which config folder is in use."""
     typer.echo(find_config_dir())
 
 
-from . import chat, cli_data, cli_quality, cli_service, cli_talk  # noqa: F401  registers the remaining commands
+from . import chat, cli_data, cli_quality, cli_service, cli_setup, cli_talk  # noqa: F401  registers the remaining commands
 
 
 def route_args(args: list[str], interactive: bool) -> list[str]:
@@ -427,4 +434,7 @@ def route_args(args: list[str], interactive: bool) -> list[str]:
 
 
 def main() -> None:
-    app(args=route_args(sys.argv[1:], sys.stdin.isatty()), prog_name="ask")
+    app(
+        args=route_args(sys.argv[1:], sys.stdin.isatty()),
+        prog_name="hearth" if Path(sys.argv[0]).name == "hearth" else "ask",
+    )

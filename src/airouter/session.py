@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import sys
 from collections.abc import AsyncIterator, Callable
@@ -10,7 +9,7 @@ from pathlib import Path
 
 import typer
 
-from .config import find_config_dir, load_allowlist, load_policy, load_providers, mark_reviewed
+from .config import data_dir, db_path, find_config_dir, load_allowlist, load_policy, load_providers, mark_reviewed
 from .fileguard import read_text
 from .longread import take_notes
 from .policy.engine import days_left, hard_rule
@@ -29,10 +28,6 @@ DB_KEY = "HEARTH_DB_KEY"
 BILLING_WARN_DAYS = 7
 app = typer.Typer(add_completion=False, help="Hearth: a local first, zero spend AI router.")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
-
-
-def data_dir() -> Path:
-    return Path(os.environ.get("AIROUTER_DATA", Path.home() / ".local" / "share" / "ai-router"))
 
 
 def clean(text: str) -> str:
@@ -90,7 +85,7 @@ class Session:
         self.embed_model = self.policy.get("search", {}).get("embed_model", "")
         self.save = bool(self.policy.get("history", {}).get("save", True))
         self.backup_dir = Path(self.policy.get("backup", {}).get("folder") or data_dir() / "backups").expanduser()
-        path = data_dir() / "ai-router.db"
+        path = db_path()
         key = None
         if crypto.is_encrypted(path) and not (key := get_secret(DB_KEY)):
             raise fail(f"the database is encrypted and its key {DB_KEY} is not in the Keychain", 2)

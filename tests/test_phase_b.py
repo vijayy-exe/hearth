@@ -556,3 +556,15 @@ def test_delegate_approval_covers_the_commit_and_times_out(repo, tmp_path):
     assert r.timed_out and "made" in delegate.changes(tree) and not (repo / "made").exists()
     with pytest.raises(approvals.NotApproved):
         delegate.payload(d, "--dangerous", repo)
+
+
+def test_encrypt_and_wipe_stop_the_daemon_first(monkeypatch):
+    from airouter import cli_data
+
+    order = []
+    monkeypatch.setattr(cli_service, "stop", lambda: order.append("stop"))
+    monkeypatch.setattr(cli_data, "confirm", lambda t: True)
+    real = crypto.convert
+    monkeypatch.setattr(crypto, "convert", lambda *a: order.append("convert") or real(*a))
+    assert runner.invoke(cli.app, ["encrypt"]).exit_code == 0 and order == ["stop", "convert"]
+    assert runner.invoke(cli.app, ["wipe"]).exit_code == 0 and order[2:] == ["stop"]

@@ -6,7 +6,7 @@ Target: 8 GB M1 Mac, Gemini Pro and Claude Pro subscriptions, zero incremental A
 Principle: small custom router, local first, privacy before quality, subscriptions only for high value delegate tasks.
 
 ```
-ask CLI
+ask or hearth CLI, and the dashboard on 127.0.0.1
   ├─ daemon on a Unix socket when it is up, the same router in process when it is not
   └─ ask --bg: worker process drains the job queue, then exits
         │
@@ -61,6 +61,6 @@ track latency and failures; no hedging by default (burns quota, doubles privacy 
 max two fallbacks within the same tier; deterministic fast classifier.
 
 ## Do not build
-LiteLLM proxy, semantic cache, default hedging, multi agent theatre, your own coding agent, web UI,
+LiteLLM proxy, semantic cache, default hedging, multi agent theatre, your own coding agent, a web UI beyond the local dashboard,
 multi user auth, unofficial proxies, quota farming.
 Quotas change often: verify limits in each console and give every allowlisted model a review date.

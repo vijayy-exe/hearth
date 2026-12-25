@@ -229,7 +229,7 @@ async def test_terminal_waits_for_the_dashboard(site, tmp_path, monkeypatch, yes
     payload = {"argv": ["ls"]}
 
     def ask():
-        store = Store(daemon.data_dir() / "ai-router.db")
+        store = Store(daemon.data_dir() / "hearth.db")
         try:
             return approvals.request("shell", payload, "ls", inbox.ask(store, 10), store)
         except approvals.NotApproved:

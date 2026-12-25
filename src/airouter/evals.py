@@ -8,11 +8,11 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from .config import load_toml
+from .config import ROOT, load_toml
 from .store.db import Store
 from .types import Decision, ModelEntry, Request, Tier
 
-EVAL_DIR = Path(__file__).resolve().parents[2] / "evals"
+EVAL_DIR = ROOT / "evals"
 
 
 class Case(BaseModel, extra="forbid"):

@@ -1,4 +1,5 @@
 # ZERO SPEND ALLOWLIST. Only models listed here AND enabled AND not stale may be called.
+# These are the shipped defaults. `ask init` copies them to ~/.config/hearth, where your own dates and choices live.
 # Local models: `ask review` confirms with Ollama that they are installed, then renews the date.
 # Cloud models: IDs were seen on public vendor pages on 2026-12-25. Your account limits were NOT checked.
 # Before enabling one, open the vendor console, confirm billing is OFF and the free limits, then set
@@ -17,7 +18,7 @@ quality = 3
 handles_untrusted = true
 max_context = 16384
 enabled = true
-reviewed = "2026-12-25"
+reviewed = ""
 
 [[model]]
 id = "ollama/qwen3.5:2b"
@@ -28,7 +29,7 @@ quality = 2
 handles_untrusted = true
 max_context = 8192
 enabled = true
-reviewed = "2026-12-25"
+reviewed = ""
 
 [[model]]
 id = "ollama/qwen2.5:3b"          # fastest, but too easily misled to answer questions about files
@@ -38,7 +39,7 @@ capabilities = ["chat", "code", "reasoning", "long"]
 quality = 1
 max_context = 16384
 enabled = true
-reviewed = "2026-12-25"
+reviewed = ""
 
 [[model]]
 id = "gemini/gemini-3.5-flash-lite"   # https://ai.google.dev/gemini-api/docs/models
@@ -59,9 +60,9 @@ capabilities = ["chat", "code", "reasoning"]
 quality = 4
 handles_untrusted = true              # 36 of 36 injection cases on 2026-12-25
 daily_limit = 100                     # from https://console.groq.com/docs/rate-limits, 2026-12-25
-enabled = true
-reviewed = "2026-12-25"
-billing_confirmed = "2026-12-25"
+enabled = false
+reviewed = ""
+billing_confirmed = ""
 billing_url = "https://console.groq.com/settings/billing"
 
 [[model]]

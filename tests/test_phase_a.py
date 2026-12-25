@@ -426,8 +426,8 @@ def test_wipe_needs_confirmation_and_spares_other_files(monkeypatch, tmp_path):
     data = tmp_path / "data"
     (data / "worktrees").mkdir()
     monkeypatch.setattr(cli_data, "confirm", lambda t: False)
-    assert runner.invoke(cli.app, ["wipe"]).exit_code == 1 and (data / "ai-router.db").exists()
+    assert runner.invoke(cli.app, ["wipe"]).exit_code == 1 and (data / "hearth.db").exists()
     monkeypatch.setattr(cli_data, "confirm", lambda t: "cannot be undone" in t)
     assert runner.invoke(cli.app, ["wipe"]).exit_code == 0
-    assert not list(data.glob("ai-router.db*")) and (data / "worktrees").exists()
+    assert not list(data.glob("hearth.db*")) and (data / "worktrees").exists()
     assert "hello" not in runner.invoke(cli.app, ["note"]).output

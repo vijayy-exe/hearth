@@ -30,7 +30,7 @@ Order: safety first, then measurement, then the parts that use the measurements.
 2. Chat and approvals, then overview, models, search, jobs, evals, audit, settings, docs
 3. Headless browser smoke test with fakes
 
-## Phase D: product
+## Phase D: product. Built 2026-12-25, except the license, which the account holder has to choose
 1. Rename with a tested data migration, `hearth` alias
 2. `hearth init`, update, uninstall
 3. Docs, changelog, license (to be chosen), CI, SBOM, dependency audit

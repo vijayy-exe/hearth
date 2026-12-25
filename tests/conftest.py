@@ -1,9 +1,31 @@
+import atexit
 import json
+import os
+import shutil
+import tempfile
 import threading
 import time
+from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
+
+from airouter import config
+
+# The shipped defaults have no dates and no cloud model on. Tests use a copy that a person has just reviewed.
+SHIPPED = config.PROJECT_CONFIG
+REVIEWED = Path(tempfile.mkdtemp(prefix="hearth-config")) / "config"
+atexit.register(shutil.rmtree, REVIEWED.parent, ignore_errors=True)
+shutil.copytree(SHIPPED, REVIEWED)
+_today = date.today().isoformat()
+_all, _ = config.load_allowlist(SHIPPED)
+config.set_fields(REVIEWED / "allowlist.toml", {m.id for m in _all if m.local}, {"reviewed": _today})
+_groq = {"groq/openai/gpt-oss-120b"}
+config.set_fields(REVIEWED / "allowlist.toml", _groq, {"reviewed": _today, "billing_confirmed": _today})
+config.set_fields(REVIEWED / "allowlist.toml", _groq, {"enabled": True})
+config.PROJECT_CONFIG = REVIEWED
+os.environ["HOME"] = str(REVIEWED.parent)  # never the real home folder, whatever a test forgets
 
 import airouter.providers.gemini as gem
 import airouter.providers.openai_compat as oai
@@ -23,6 +45,8 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(cli_data, "set_secret", chain.__setitem__)
     monkeypatch.setattr(cli_data, "delete_secret", lambda n: chain.pop(n, None))
     monkeypatch.setattr(secrets, "set_secret", chain.__setitem__)
+    monkeypatch.setattr(secrets, "delete_secret", lambda n: chain.pop(n, None))
+    monkeypatch.setattr(secrets, "SERVICE", "hearth-tests")  # if a fake is missed, real items are still out of reach
     monkeypatch.setattr(jobs, "notify", lambda *a: None)
     monkeypatch.setattr(jobs, "spawn_worker", lambda: None)
     monkeypatch.setattr(daemon, "dashboard_port", lambda policy: 0)
