@@ -1,26 +1,57 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 import time
+import uuid
 from pathlib import Path
 
 import typer
 
-from . import feedback
+from . import checks, projects
 from . import jobs as jobq
 from .config import find_config_dir
 from .fileguard import FileRefused, read_text
 from .policy.engine import check
-from .providers.base import ProviderError, user_text
+from .providers.base import ProviderError
 from .rag import Index, as_context, rerank
 from .router.router import decide
-from .secrets import get_secret, set_secret
+from .secrets import set_secret
 from .session import CONTROL, Session, app, clean, confirm, data_dir, fail, tier_of
+from .store import crypto
 from .tools import approvals, delegate, sandbox
 from .types import Request, Tier
 
-HISTORY_CHARS = 12_000
+
+def open_project(s: Session, name: str | None) -> projects.Project | None:
+    if not name:
+        return None
+    try:
+        p = projects.load(s.store, name)
+    except projects.ProjectError as e:
+        raise fail(str(e), 2) from e
+    if p.tier != Tier.private:
+        typer.echo(f"project {p.name} is {p.tier.value} by default", err=True)
+    return p
+
+
+def project_notes(p: projects.Project | None, tier: Tier) -> str:
+    if not p or not p.notes:
+        return ""
+    if not (text := p.notes_for(tier)):
+        typer.echo(f"The notes of {p.name} are {p.tier.value}, so they were left out.", err=True)
+    return text
+
+
+def tidy(s: Session) -> None:
+    """Small chores after a command, so jobs and backups also happen without the daemon."""
+    try:
+        s.backup()
+        if jobq.due(s.store) and not jobq.worker_running(data_dir() / "worker.lock"):
+            jobq.spawn_worker()
+    except (OSError, crypto.CryptoError, *crypto.ERRORS) as e:
+        typer.echo(f"backup failed: {clean(str(e))}", err=True)
 
 
 @app.command()
@@ -35,6 +66,7 @@ def ask(
     task: str = typer.Option(None, "--task", help="chat, code, reasoning or long"),
     think: bool = typer.Option(False, "--think", help="Let the model reason first (slower)"),
     notes: bool = typer.Option(False, "--notes", help="Include your saved notes"),
+    project: str = typer.Option(None, "--project", help="Use a project's tier, folders, models and notes"),
     bg: bool = typer.Option(False, "--bg", help="Queue it and return at once"),
     no_cache: bool = typer.Option(False, "--no-cache"),
     why: bool = typer.Option(False, "--why", help="Show the routing decision, call nothing"),
@@ -43,22 +75,25 @@ def ask(
     if not prompt:
         raise fail("no prompt", 2)
     s = Session()
+    p = open_project(s, project)
+    tier = tier_of(private, internal, public) or (p.tier if p else s.default)
     ctx = [] if sys.stdin.isatty() else [sys.stdin.read()]
     try:
-        ctx += [s.read(f, Path.cwd()) for f in file]
+        ctx += [s.read(f, Path.cwd(), *(p.roots() if p else [])) for f in file]
     except (FileRefused, OSError) as e:
         raise fail(f"refused: {e}", 2) from e
-    if notes:
-        ctx += [r[0] for r in s.store.db.execute("SELECT text FROM notes ORDER BY id")]
-    context = "\n\n".join(c for c in ctx if c.strip()).strip()
+    saved = [r[0] for r in s.store.db.execute("SELECT text FROM notes ORDER BY id")] if notes else []
     req = Request(
         prompt=prompt,
-        context=context,
-        tier=tier_of(private, internal, public),
+        context="\n\n".join(c for c in ctx if c.strip()).strip(),
+        notes="\n".join([*saved, project_notes(p, tier)]).strip(),
+        prefer=p.prefer if p else [],
+        tier=tier,
         task=task,
         model=model,
         think=think,
         long=long,
+        chat=uuid.uuid4().hex,
     )
     if why:
         typer.echo(decide(req, s.allow, s.max_age, s.store, s.default, s.cloud_first).model_dump_json(indent=2))
@@ -74,130 +109,8 @@ def ask(
         asyncio.run(s.show(req, not no_cache))
     except ProviderError as e:
         raise fail(str(e)) from e
-
-
-CHAT_HELP = """/file PATH   attach a file to your next message
-/cd PATH     change the folder that files are read from
-/public      new conversation, free cloud models allowed
-/internal    new conversation, this Mac or checked no train providers
-/private     new conversation, this Mac only
-/long TEXT   ask about attached files that are too long to read at once
-/up /down    rate the last answer
-/flag WHY    mark the last answer bad, for review with: ask flags
-/model ID    pin a model, /model alone goes back to automatic
-/think       turn slower reasoning on or off
-/new         clear the conversation
-/quit        leave"""
-
-
-@app.command()
-def chat():
-    """Interactive chat."""
-    try:
-        import readline  # noqa: F401  line editing and history for input()
-    except ImportError:
-        pass
-    s = Session()
-    root, tier = Path.cwd(), s.default
-    history: list[dict[str, str]] = []
-    attached: list[str] = []
-    model: str | None = None
-    think = untrusted = False
-    typer.echo("\nHearth. Private by default: answers come from this Mac. /help for commands.")
-    for mid, left in s.billing():
-        typer.echo(f"{mid}: billing check {'overdue' if left is None or left < 0 else f'in {left} days'}")
-    print()
-    with asyncio.Runner() as runner:
-        try:
-            stale = [m for m in s.allow if m.local and m.enabled and check(m, Tier.private, s.max_age)]
-            have = runner.run(s.ollama.installed())
-            if stale:
-                good, _ = runner.run(s.review())
-                typer.echo(f"Renewed the review date for {len(good)} installed local models.")
-            if not any(m.local and m.enabled and m.name in have for m in s.allow):
-                typer.echo("No allowlisted local model is installed. Run: ask doctor")
-        except (ProviderError, OSError) as e:
-            typer.echo(f"{e}\n")
-        while True:
-            try:
-                line = input(f"{tier.value} > ").strip()
-            except (EOFError, KeyboardInterrupt):
-                print()
-                return
-            if not line:
-                continue
-            cmd, _, arg = line.partition(" ")
-            arg = arg.strip()
-            if cmd in ("/quit", "/exit"):
-                return
-            if cmd in ("/new", "/public", "/internal", "/private"):
-                # A tier change always clears history, so private turns cannot travel to a cloud model.
-                history, attached, untrusted = [], [], False
-                tier = Tier(cmd[1:]) if cmd != "/new" else tier
-                typer.echo(f"New {tier.value} conversation.")
-                continue
-            if cmd == "/file":
-                try:
-                    attached.append(s.read(Path(arg).expanduser(), root))
-                    typer.echo(f"Attached {arg} to your next message.")
-                except (FileRefused, OSError) as e:
-                    typer.echo(f"refused: {e}")
-                continue
-            if cmd == "/cd":
-                new = (root / Path(arg).expanduser()).resolve()
-                if new.is_dir():
-                    root = new
-                typer.echo(f"Files are read from {root}")
-                continue
-            if cmd == "/model":
-                model = arg or None
-                typer.echo(f"Model: {model or 'automatic'}")
-                continue
-            if cmd == "/think":
-                think = not think
-                typer.echo(f"Reasoning {'on' if think else 'off'}")
-                continue
-            if cmd in ("/up", "/down", "/flag"):
-                try:
-                    typer.echo(feedback.mark(s.store, cmd[1:], arg))
-                except feedback.NothingToMark as e:
-                    typer.echo(str(e))
-                continue
-            long = cmd == "/long" and bool(arg)
-            if long:
-                line = arg
-            if not long and cmd.startswith("/") and "/" not in cmd[1:]:
-                typer.echo(CHAT_HELP)
-                continue
-            while history and sum(len(h["content"]) for h in history) > HISTORY_CHARS:
-                history = history[2:]
-            context = "\n\n".join(attached)
-            req = Request(
-                prompt=line,
-                context=context,
-                history=history,
-                tier=tier,
-                model=model,
-                think=think,
-                long=long,
-                untrusted=untrusted,
-            )
-            try:
-                answer = runner.run(s.show(req))
-            except ProviderError as e:
-                typer.echo(f"\nerror: {clean(str(e))}\n")
-                continue
-            except KeyboardInterrupt:
-                typer.echo("\nstopped\n")
-                continue
-            print()
-            untrusted = untrusted or bool(context)
-            kept = "(a long text, read in pieces)" if long else context
-            history += [
-                {"role": "user", "content": user_text(line, kept)},
-                {"role": "assistant", "content": answer},
-            ]
-            attached = []
+    finally:
+        tidy(s)
 
 
 @app.command()
@@ -263,15 +176,26 @@ def audit(verify: bool = typer.Option(False, "--verify"), n: int = typer.Option(
 
 
 @app.command()
-def jobs(job: int = typer.Argument(None)):
+def jobs(
+    job: int = typer.Argument(None),
+    retry: int = typer.Option(None, "--retry", help="Run a failed or cancelled job again"),
+    cancel: int = typer.Option(None, "--cancel", help="Stop a job"),
+):
     """List background jobs, or print one result."""
-    db = Session().store.db
+    s = Session()
+    db = s.store.db
+    if retry is not None or cancel is not None:
+        ok = jobq.retry(s.store, retry) if retry is not None else jobq.cancel(s.store, cancel)
+        if not ok:
+            raise fail("that job cannot be changed now")
+        typer.echo("queued again" if retry is not None else "cancelled")
+        tidy(s)
+        return
     if job is None:
         for i, st, err, req in db.execute("SELECT id,status,error,request FROM jobs ORDER BY id DESC LIMIT 20"):
             prompt = clean(Request.model_validate_json(req).prompt)[:60]
-            typer.echo(f"{i:>4} {st:8} {prompt!r} {clean(err or '')}")
-        if db.execute("SELECT 1 FROM jobs WHERE status IN ('queued','running')").fetchone():
-            jobq.spawn_worker()  # picks up work left by a restart, or waits its turn and exits
+            typer.echo(f"{i:>4} {st:9} {prompt!r} {clean(err or '')}")
+        tidy(s)  # picks up work left by a restart
         return
     row = db.execute("SELECT status,result,error FROM jobs WHERE id=?", (job,)).fetchone()
     if not row:
@@ -286,11 +210,22 @@ def worker():
     def answer(req: Request) -> str:
         # Reload so each job gets fresh connections and the current allowlist.
         async def go() -> str:
-            return "".join([c async for c in Session().answer(req, source="job")])
+            mine = Session()
+            try:
+                return "".join([c async for c in mine.answer(req, source="job")])
+            finally:
+                mine.close()
 
         return asyncio.run(go())
 
-    jobq.drain(s.store, answer, data_dir() / "worker.lock")
+    def hold(req: Request) -> str | None:
+        """Only work done on this Mac waits for power."""
+        d = decide(req, s.allow, s.max_age, s.store, s.default, s.cloud_first)
+        remote = d.candidates and not next(m for m in s.allow if m.id == d.candidates[0]).local
+        return None if remote and not req.long else jobq.power_block()
+
+    tell = jobq.notify if s.policy.get("jobs", {}).get("notify", True) else lambda jid, ok: None
+    jobq.drain(s.store, answer, data_dir() / "worker.lock", hold, tell=tell)
 
 
 @app.command()
@@ -397,57 +332,58 @@ def apply_cmd(patch: Path):
 
 
 @app.command("delegate")
-def delegate_cmd(task: str, to: str = typer.Option("claude", "--to"), public: bool = typer.Option(False, "--public")):
+def delegate_cmd(
+    task: str = typer.Argument(None, help="Leave out to list delegates"),
+    to: str = typer.Option("claude", "--to"),
+    public: bool = typer.Option(False, "--public", help="Agree that the vendor sees this repository"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would run, run nothing"),
+):
     """Hand a whole task to a subscription tool, in a separate git worktree. Off by default."""
     s = Session()
     found, max_age = delegate.load_delegates(find_config_dir())
+    if not task:
+        for each in found:
+            typer.echo(f"{each.name}: {delegate.check_delegate(each, Tier.public, max_age) or 'ready'}")
+        return
     d = next((x for x in found if x.name == to), None)
     if not d:
         raise fail(f"unknown delegate {to}")
-    if why := delegate.check_delegate(d, Tier.public if public else Tier.private, max_age):
+    why = delegate.check_delegate(d, Tier.public if public else Tier.private, max_age)
+    if why and not dry_run:
         raise fail(f"{to}: {why}")
-    plan = delegate.payload(d, task, Path.cwd())
-    show = f"sends this repository to {to}\ncommand: {plan['argv']}\nrepo:    {plan['repo']}"
     try:
+        plan = delegate.payload(d, task, Path.cwd())
+        show = (
+            f"sends this repository to {to}, which can use the network and is not sandboxed\n"
+            f"command: {plan['argv']}\nrepo:    {plan['repo']}\ncommit:  {plan['commit']}\n"
+            f"stops after {d.timeout} seconds. Uncommitted changes are not included."
+        )
+        if dry_run:
+            typer.echo(clean(show) + f"\nstatus:  {why or 'ready'}\nNothing was run.")
+            return
         ok = approvals.request("external_send", plan, show, confirm, s.store)
         r, tree, branch = delegate.run_delegate(d, task, Path.cwd(), ok, data_dir() / "worktrees")
     except approvals.NotApproved as e:
         raise fail(str(e)) from e
+    s.store.audit(f"delegate {to} exit {r.code} {branch}")
     typer.echo(clean(r.output))
-    typer.echo(f"\nexit {r.code}. Nothing was merged. Review it in {tree} on branch {branch}")
+    ended = "stopped at the time limit" if r.timed_out else f"exit {r.code}"
+    typer.echo(f"\n{ended}. Nothing was merged. Changes:\n{clean(delegate.changes(tree)) or 'none'}")
+    typer.echo(f"\nReview it in {tree} on branch {branch}")
 
 
 @app.command()
-def doctor():
-    """Check that everything needed is in place."""
-    s = Session()
-    bad = False
-
-    def line(ok: bool, text: str) -> None:
-        typer.echo(f"{'ok  ' if ok else 'FIX '} {text}")
-
-    try:
-        have = asyncio.run(s.ollama.installed())
-        line(True, "Ollama is running")
-        for m in (x for x in s.allow if x.local and x.enabled):
-            why = "not installed" if m.name not in have else check(m, Tier.private, s.max_age)
-            bad = bad or bool(why)
-            line(not why, f"{m.id} {why or ''}")
-    except ProviderError as e:
-        bad = True
-        line(False, str(e))
-    intact = s.store.verify_audit()
-    line(intact, "audit chain")
-    for m in (x for x in s.allow if not x.local):
-        key = m.key_name or "GEMINI_API_KEY"
-        state = check(m, m.tiers[0], s.max_age) or ("ready" if get_secret(key) else f"missing key {key}")
-        typer.echo(f"info {m.id}: {state}")
-    for mid, left in s.billing():
-        good = left is not None and left >= 0
-        bad = bad or not good
-        line(good, f"billing check for {mid}: {f'{left} days left' if good else 'overdue, run: ask billing confirm'}")
-    typer.echo(f"info background jobs: {jobq.power_block() or 'allowed now'}")
-    if bad or not intact:
+def doctor(as_json: bool = typer.Option(False, "--json")):
+    """Check that everything needed is in place, and say how to fix what is not."""
+    found = asyncio.run(checks.run_all(Session()))
+    if as_json:
+        typer.echo(json.dumps([c.model_dump() for c in found], indent=1))
+    else:
+        for c in found:
+            typer.echo(f"{'FIX' if c.state == 'fix' else c.state:4} {c.name}: {c.detail}")
+            if c.fix:
+                typer.echo(f"       to fix: {c.fix}")
+    if any(c.state == "fix" for c in found):
         raise typer.Exit(1)
 
 
@@ -485,7 +421,7 @@ def config():
     typer.echo(find_config_dir())
 
 
-from . import cli_data, cli_quality  # noqa: F401  registers the remaining commands
+from . import chat, cli_data, cli_quality, cli_service, cli_talk  # noqa: F401  registers the remaining commands
 
 
 def route_args(args: list[str], interactive: bool) -> list[str]:
@@ -493,12 +429,9 @@ def route_args(args: list[str], interactive: bool) -> list[str]:
     if not args:
         return ["chat"] if interactive else ["--help"]
     names = {c.name or (c.callback.__name__ if c.callback else "") for c in app.registered_commands}
+    names |= {g.name for g in app.registered_groups if g.name}
     return args if args[0] in names or args[0] in ("--help", "-h") else ["ask", *args]
 
 
 def main() -> None:
     app(args=route_args(sys.argv[1:], sys.stdin.isatty()), prog_name="ask")
-
-
-if __name__ == "__main__":
-    main()

@@ -7,7 +7,7 @@ Principle: small custom router, local first, privacy before quality, subscriptio
 
 ```
 ask CLI
-  ├─ runs router in process
+  ├─ daemon on a Unix socket when it is up, the same router in process when it is not
   └─ ask --bg: worker process drains the job queue, then exits
         │
 Policy engine
@@ -21,7 +21,7 @@ Classifier: explicit flags > deterministic rules
 Router: privacy → capability → quota headroom → quality/latency score
   ├─ Local models: Ollama
   ├─ Free APIs: Gemini, Groq, Cloudflare, OpenRouter :free
-  ├─ Delegate agents: Claude Code (disabled)
+  ├─ Delegate agents: Claude Code, Antigravity (both disabled)
   └─ Sandboxed tools, run by a person: patch, shell
         │
 SQLite WAL: usage ledger, quota state, exact cache, jobs, audit hash chain, FTS + vectors
@@ -45,8 +45,15 @@ score never beats a privacy, billing or injection rule.
 - Public long context and research: Gemini free API, then pinned OpenRouter :free long context models.
 - Small coding: local model, or Groq / Cloudflare open model if not private.
 - Hard coding and refactors: Claude Code delegate in a git worktree.
-- Large codebase exploration and multimodal: Antigravity with Gemini Pro delegate (not built).
+- Large codebase exploration and multimodal: Antigravity with Gemini Pro delegate (disabled).
 - Background public batch: Cloudflare or Gemini free API; local overnight with battery and thermal limits.
+
+## Daemon
+Socket `hearth.sock` in the data folder, mode 0600. A client sends the Keychain token and an id of the code it runs. If
+the daemon is older than the code, it stops and the client answers by itself. A client falls back to its own process
+only before the question is sent, never after. The daemon can answer, report health and stop. It cannot run commands,
+write files or approve. Every 20 seconds it starts a worker for due jobs and makes the daily backup. It exits after 15
+quiet minutes. With the launchd agent, macOS opens the socket and starts it on use, at login, hourly and after a crash.
 
 ## Speed rules
 Stream everything; pooled async httpx; keep one large local model warm; parallel context building;

@@ -10,3 +10,12 @@ argv = ["claude", "-p", "{task}", "--permission-mode", "acceptEdits"]
 enabled = false
 reviewed = ""
 timeout = 1800
+
+# From https://antigravity.google/docs/cli/headless, read 2026-12-25. Not installed or tried here. Issues 76 and 318 in
+# github.com/google-antigravity/antigravity-cli report that it hangs or prints nothing when another program runs it.
+[[delegate]]
+name = "antigravity"
+argv = ["agy", "-p", "{task}"]
+enabled = false
+reviewed = ""
+timeout = 1800

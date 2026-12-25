@@ -12,7 +12,7 @@ from .config import find_config_dir, set_fields
 from .policy.engine import check
 from .secrets import delete_secret, get_secret, set_secret
 from .session import DB_KEY, Session, app, confirm, data_dir, fail
-from .store import crypto, upkeep
+from .store import backup, crypto, upkeep
 from .store.db import Store
 from .types import Tier
 
@@ -108,6 +108,15 @@ def encrypt(off: bool = typer.Option(False, "--off", help="Go back to an unencry
     except (crypto.CryptoError, RuntimeError, *crypto.ERRORS) as e:
         raise fail(str(e)) from e
     typer.echo("done, the database is " + ("no longer encrypted" if off else "encrypted"))
+    s = Session()
+    s.backup(force=True)
+    open_copies = [p for p in backup.listing(s.backup_dir) if not crypto.is_encrypted(p)]
+    if not off and open_copies:
+        names = ", ".join(p.name for p in open_copies)
+        if confirm(f"Older backups are not encrypted: {names}\nDelete them for ever? A new encrypted one was made."):
+            for p in open_copies:
+                p.unlink()
+            typer.echo(f"deleted {len(open_copies)} unencrypted backups")
 
 
 @app.command()
@@ -143,7 +152,7 @@ def wipe():
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     if not confirm(
         f"Delete for ever: questions, answers, notes, jobs, search index, evals, usage and audit log in {folder}.\n"
-        "Kept: settings, API keys in the Keychain, delegate worktrees, and any exports or backups you made.\n"
+        "Kept: settings, API keys in the Keychain, delegate worktrees, exports, and backups in the backups folder.\n"
         "This cannot be undone."
     ):
         raise fail("nothing deleted")

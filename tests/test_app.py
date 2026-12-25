@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from typer.testing import CliRunner
 
-from airouter import cli, jobs, rag
+from airouter import chat, cli, jobs, rag
 from airouter.providers.ollama import OllamaProvider
 from airouter.store.db import Store
 from airouter.types import Request
@@ -63,7 +63,7 @@ def test_chat_drops_history_when_going_public(monkeypatch):
     monkeypatch.setattr(OllamaProvider, "installed", installed)
     monkeypatch.setattr("builtins.input", lambda _: next(lines))
     # Keep the review step away from the shipped config file.
-    monkeypatch.setattr(cli, "check", lambda *a: None)
+    monkeypatch.setattr(chat, "check", lambda *a: None)
     assert runner.invoke(cli.app, ["chat"]).exit_code == 0
     assert [len(r.history) for r in seen] == [0, 2, 0]
     assert "secret" not in seen[2].model_dump_json()
@@ -96,7 +96,7 @@ def test_job_queue_runs_recovers_and_survives_failure(tmp_path):
             raise RuntimeError("no")
         return req.prompt.upper()
 
-    assert jobs.drain(store, answer, tmp_path / "lock", hold=lambda: None) == 3
+    assert jobs.drain(store, answer, tmp_path / "lock", hold=lambda r: None) == 3
     rows = store.db.execute("SELECT status,result,error FROM jobs ORDER BY id").fetchall()
     assert rows == [("done", "A", None), ("failed", None, "no"), ("done", "C", None)]
 
@@ -104,7 +104,7 @@ def test_job_queue_runs_recovers_and_survives_failure(tmp_path):
 def test_job_queue_holds_on_low_power(tmp_path):
     store = Store()
     jobs.enqueue(store, Request(prompt="a"))
-    n = jobs.drain(store, lambda r: "x", tmp_path / "lock", hold=lambda: "battery at 5%", wait=0, max_waits=2)
+    n = jobs.drain(store, lambda r: "x", tmp_path / "lock", hold=lambda r: "battery at 5%", wait=0, max_waits=2)
     assert n == 0
     assert store.db.execute("SELECT status,error FROM jobs").fetchone() == ("queued", "waiting: battery at 5%")
 

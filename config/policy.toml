@@ -9,7 +9,7 @@ max_bytes = 1000000
 blocked = []                      # extra blocked paths, added to the built in list in fileguard.py
 
 [search]
-embed_model = ""                  # local Ollama embedding model, blank means keyword search only
+embed_model = "nomic-embed-text"  # local Ollama embedding model, blank means keyword search only
 rerank = false                    # true lets the chat model reorder results, a few seconds slower
 
 [history]
@@ -25,3 +25,9 @@ ledger_days = 0
 file_write = true
 shell = true
 external_send = true
+
+[jobs]
+notify = true                     # macOS notification when a background job ends, without its text
+
+[backup]
+folder = ""                       # blank means backups/ beside the database

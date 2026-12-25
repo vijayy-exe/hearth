@@ -20,7 +20,7 @@ from .providers.ollama import OllamaProvider
 from .providers.openai_compat import OpenAICompatProvider
 from .router.router import run
 from .secrets import get_secret
-from .store import crypto, upkeep
+from .store import backup, crypto, upkeep
 from .store.db import Store
 from .types import Request, Tier
 
@@ -54,6 +54,11 @@ def confirm(show: str) -> bool:
         return False
 
 
+def _inside(path: Path, root: Path) -> bool:
+    real = (path if path.is_absolute() else root / path).resolve()
+    return real.exists() and root.resolve() in (real, *real.parents)
+
+
 class Session:
     """Everything one process needs to route requests."""
 
@@ -74,17 +79,26 @@ class Session:
         self.files = self.policy.get("files", {})
         self.embed_model = self.policy.get("search", {}).get("embed_model", "")
         self.save = bool(self.policy.get("history", {}).get("save", True))
+        self.backup_dir = Path(self.policy.get("backup", {}).get("folder") or data_dir() / "backups").expanduser()
         path = data_dir() / "ai-router.db"
         key = None
         if crypto.is_encrypted(path) and not (key := get_secret(DB_KEY)):
             raise fail(f"the database is encrypted and its key {DB_KEY} is not in the Keychain", 2)
         try:
-            self.store = Store(path, key)
+            self.store, self.db_key = Store(path, key), key
             upkeep.prune(self.store, self.policy.get("retention", {}))
         except (crypto.CryptoError, ValueError) as e:
             raise fail(str(e), 2) from e
 
-    def read(self, path: Path, root: Path) -> str:
+    def close(self) -> None:
+        self.store.db.close()
+
+    def backup(self, force: bool = False) -> Path | None:
+        return backup.daily(self.store, self.backup_dir, self.db_key, force)
+
+    def read(self, path: Path, *roots: Path) -> str:
+        """Read one text file from any of the allowed folders."""
+        root = next((r for r in roots if _inside(path, r)), roots[0])
         text = read_text(path, root, self.files.get("blocked"), int(self.files.get("max_bytes", 1_000_000)))
         return f"# {path.name}\n{text}"
 
@@ -115,9 +129,24 @@ class Session:
         async for chunk in self.stream(req, use_cache, source):
             yield chunk
 
+    async def routed(
+        self, req: Request, use_cache: bool = True, say: Callable[[str], None] = lambda _: None
+    ) -> AsyncIterator[str]:
+        """Through the daemon when it is up, in this process when it is not."""
+        from . import client
+
+        try:
+            async for chunk in client.ask(req, use_cache, say):
+                yield chunk
+            return
+        except client.Unavailable:
+            pass
+        async for chunk in self.answer(req, use_cache, say=say):
+            yield chunk
+
     async def show(self, req: Request, use_cache: bool = True) -> str:
         out = []
-        async for chunk in self.answer(req, use_cache, say=lambda m: typer.echo(m, err=True)):
+        async for chunk in self.routed(req, use_cache, lambda m: typer.echo(m, err=True)):
             out.append(chunk)
             sys.stdout.write(clean(chunk))
             sys.stdout.flush()

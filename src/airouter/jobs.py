@@ -11,6 +11,8 @@ from pathlib import Path
 from .store.db import Store
 from .types import Request
 
+RETRIES = (30.0, 120.0, 600.0)
+
 
 def enqueue(store: Store, req: Request) -> int:
     cur = store.db.execute(
@@ -39,7 +41,7 @@ def power_block(run=subprocess.run) -> str | None:
 def spawn_worker() -> None:
     """Detached process that drains the queue and exits. Extra workers wait on the lock, then find nothing."""
     subprocess.Popen(
-        [sys.executable, "-m", "airouter.cli", "_worker"],
+        [sys.executable, "-m", "airouter", "_worker"],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -47,37 +49,107 @@ def spawn_worker() -> None:
     )
 
 
+def notify(jid: int, ok: bool) -> None:
+    """A macOS notification. It never carries the question or answer, since it can show on a locked screen."""
+    text = f"Job {jid} is done." if ok else f"Job {jid} failed."
+    script = ["-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "Hearth"', "-e", "end run"]
+    try:
+        subprocess.run(["osascript", *script, text], check=False, capture_output=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def pending(store: Store) -> bool:
+    return bool(store.db.execute("SELECT 1 FROM jobs WHERE status IN ('queued','running') LIMIT 1").fetchone())
+
+
+def due(store: Store) -> bool:
+    q = "SELECT 1 FROM jobs WHERE status='running' OR (status='queued' AND not_before<=?) LIMIT 1"
+    return bool(store.db.execute(q, (time.time(),)).fetchone())
+
+
+def worker_running(lock: Path) -> bool:
+    with lock.open("a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return False
+        except OSError:
+            return True
+
+
+def retry(store: Store, jid: int) -> bool:
+    q = "UPDATE jobs SET status='queued', attempts=0, not_before=0, error=NULL WHERE id=? AND status IN ('failed','cancelled')"
+    n = store.db.execute(q, (jid,)).rowcount
+    store.db.commit()
+    return bool(n)
+
+
+def cancel(store: Store, jid: int) -> bool:
+    """A queued job never starts. A running one finishes its current answer, which is then thrown away."""
+    q = "UPDATE jobs SET status='cancelled', error='cancelled by you' WHERE id=? AND status IN ('queued','running')"
+    n = store.db.execute(q, (jid,)).rowcount
+    store.db.commit()
+    return bool(n)
+
+
 def drain(
     store: Store,
     answer: Callable[[Request], str],
     lock: Path,
-    hold: Callable[[], str | None] = power_block,
+    hold: Callable[[Request], str | None] = lambda _: power_block(),
     wait: float = 60,
     max_waits: int = 120,
+    tell: Callable[[int, bool], None] = lambda jid, ok: None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> int:
-    """Run queued jobs one at a time. After max_waits holds, leave the rest queued."""
+    """Run queued jobs one at a time. Failures that may pass are retried later, at most RETRIES times."""
     done = waits = 0
     with lock.open("w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
-        store.db.execute("UPDATE jobs SET status='queued' WHERE status='running'")  # left by a crash
+        store.db.execute("UPDATE jobs SET status='queued' WHERE status='running'")  # left by a crash or restart
         store.db.commit()
-        while row := store.db.execute("SELECT id,request FROM jobs WHERE status='queued' ORDER BY id").fetchone():
-            if why := hold():
-                store.db.execute("UPDATE jobs SET error=? WHERE status='queued'", (f"waiting: {why}",))
+        while rows := store.db.execute(
+            "SELECT id,request,attempts,not_before FROM jobs WHERE status='queued' ORDER BY not_before>?, id",
+            (time.time(),),
+        ).fetchall():
+            ready = [r for r in rows if r[3] <= time.time()]
+            if not ready:
+                sleep(max(0.05, min(wait, min(r[3] for r in rows) - time.time())))
+                continue
+            for jid, raw, attempts, _ in ready:  # a held local job does not block a public one behind it
+                req = Request.model_validate_json(raw)
+                if not (why := hold(req)):
+                    break
+                store.db.execute("UPDATE jobs SET error=? WHERE id=?", (f"waiting: {why}", jid))
                 store.db.commit()
+            else:
                 waits += 1
                 if waits > max_waits:
                     break
-                time.sleep(wait)
+                sleep(wait)
                 continue
-            jid, raw = row
-            store.db.execute("UPDATE jobs SET status='running', error=NULL WHERE id=?", (jid,))
+            store.db.execute(
+                "UPDATE jobs SET status='running', error=NULL, attempts=attempts+1 WHERE id=? AND status='queued'",
+                (jid,),
+            )
             store.db.commit()
+            result, status, error, later = None, "done", None, 0.0
             try:
-                result, status, error = answer(Request.model_validate_json(raw)), "done", None
+                result = answer(req)
             except Exception as e:  # noqa: BLE001  one bad job must not stop the queue
-                result, status, error = None, "failed", str(e)
-            store.db.execute("UPDATE jobs SET status=?, result=?, error=? WHERE id=?", (status, result, error, jid))
+                status, error = "failed", str(e) or e.__class__.__name__
+                if attempts < len(RETRIES) and getattr(e, "retryable", False):
+                    status, later = "queued", time.time() + RETRIES[attempts]
+                    error = f"try {attempts + 2} in {RETRIES[attempts]:.0f}s after: {error}"
+                    if partial := getattr(e, "partial_model", ""):  # no fallback once a model has begun
+                        raw = req.model_copy(update={"model": partial}).model_dump_json()
+            store.db.execute(
+                "UPDATE jobs SET status=?, result=?, error=?, not_before=?, request=?, finished=? "
+                "WHERE id=? AND status='running'",
+                (status, result, error, later, raw, time.time(), jid),
+            )
             store.db.commit()
-            done += 1
+            if status != "queued":
+                done += 1
+                tell(jid, status == "done")
     return done

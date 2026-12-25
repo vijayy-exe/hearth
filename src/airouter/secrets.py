@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import secrets as random_secrets
 import subprocess
 
 SERVICE = "ai-router"
@@ -41,6 +42,16 @@ def set_secret(name: str, value: str) -> None:
 def scrubbed_env() -> dict[str, str]:
     """Environment for subprocesses with anything that looks like a secret removed."""
     return {k: v for k, v in os.environ.items() if not any(b in k.upper() for b in SECRET_WORDS)}
+
+
+def ensure_secret(name: str) -> str:
+    """Return a random secret, making it on first use."""
+    if value := get_secret(name):
+        return value
+    set_secret(name, random_secrets.token_hex(32))
+    if not (value := get_secret(name)):
+        raise RuntimeError("the Keychain did not return the secret it was given")
+    return value
 
 
 def delete_secret(name: str) -> None:

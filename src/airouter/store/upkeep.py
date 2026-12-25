@@ -16,7 +16,7 @@ WHERE = {
     "jobs": "status IN ('done','failed')",
     "ledger": "1",
 }
-EXPORTED = ["answers", "notes", "jobs", "ledger", "eval_cases", "eval_results", "audit"]
+EXPORTED = ["answers", "notes", "projects", "jobs", "ledger", "eval_cases", "eval_results", "audit"]
 
 
 def prune(store: Store, limits: dict, force: bool = False) -> dict[str, int]:

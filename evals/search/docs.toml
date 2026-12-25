@@ -47,3 +47,52 @@ has = "cloud reviews need a person"
 [[question]]
 q = "Can a model run tools by itself?"
 has = "no model can call a tool"
+
+# Reworded on purpose, with few words in common with the docs. Written 2026-12-25 before any of them was measured.
+[[question]]
+q = "What stops somebody from quietly altering the history of actions?"
+has = "tamper evident"
+
+[[question]]
+q = "Why was the bigger neural network dropped from the lineup?"
+has = "8 GB of RAM"
+
+[[question]]
+q = "Could a project I download from the internet loosen the spending restrictions?"
+has = "Config is not read from the current directory"
+
+[[question]]
+q = "How do you stop a reply that never finishes?"
+has = "4096 tokens"
+
+[[question]]
+q = "What does scrambling my saved data fail to defend against?"
+has = "unlocked and signed in"
+
+[[question]]
+q = "Is one request ever raced against several services at once?"
+has = "no hedging by default"
+
+[[question]]
+q = "Which safeguard relies on something the operating system vendor is phasing out?"
+has = "marks as deprecated"
+
+[[question]]
+q = "Where are credentials kept?"
+has = "Keychain"
+
+[[question]]
+q = "How long is my past conversation remembered?"
+has = "90 days"
+
+[[question]]
+q = "What happens when a provider breaks midway through its reply?"
+has = "partial stream"
+
+[[question]]
+q = "Can the assistant itself launch programs?"
+has = "No model can call a tool"
+
+[[question]]
+q = "Are the trick attack examples taken from real incidents?"
+has = "short and synthetic"

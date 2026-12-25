@@ -23,6 +23,21 @@ uv run ask run ls -la                      # sandboxed command, asks first
 uv run ask apply change.diff               # apply a patch, asks first
 uv run ask doctor                          # what works and what does not
 ```
+
+## Every day
+```bash
+uv run ask history giraffe                 # search past questions, a number shows one in full
+uv run ask history 12 --save chat.md       # that whole conversation as markdown
+uv run ask again 12 --model ollama/qwen3.5:2b   # or --prompt "reworded". The privacy tier stays
+uv run ask compare "q" --models ollama/qwen3.5:4b,ollama/qwen3.5:2b
+uv run ask project add work ~/work --tier private --prefer ollama/qwen3.5:4b
+uv run ask --project work "question"       # its tier, folders, models and notes
+uv run ask jobs --retry 3                  # or --cancel 3
+uv run ask backup list                     # daily copies, seven kept. Also: now, restore
+uv run ask daemon install                  # optional: macOS starts Hearth when needed. Asks first
+```
+In chat, `/edit` asks your last question again reworded, `/again` tries another model and `/save` writes markdown.
+
 Also: `models`, `review`, `status`, `logs`, `audit --verify`, `note`, `clear-cache`, `delegate`.
 
 ## Very long input
@@ -74,9 +89,10 @@ The Gemini adapter is tested only against a local fake server. To turn one on:
 - Text in a file can try to give the model orders. On 36 such cases, `qwen3.5:4b` and Groq passed all and `qwen3.5:2b`
   passed 34. New tricks may still work. No model can act on them, but an answer can be wrong.
 - This Mac has 8 GB of RAM, so long input is slow and uses swap. Input that does not fit is refused rather than cut.
-- Document search is by keyword. Set `embed_model` in `config/policy.toml` to a local Ollama embedding model to add
-  search by meaning. That path is tested with fake vectors only.
-- Delegation to Claude Code is off and has never been run against the real tool.
+- Document search uses keywords and, if you run `ollama pull nomic-embed-text`, meaning. On 24 questions about these
+  docs the right passage was in the top six 22 times, against 18 with keywords only.
+- Delegation to Claude Code and Antigravity is off and has never been run against the real tools. See it with
+  `ask delegate "task" --dry-run`.
 
 ## Develop
 ```bash

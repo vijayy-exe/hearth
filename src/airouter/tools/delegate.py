@@ -56,16 +56,29 @@ def _git(cwd: Path, *args: str) -> str:
 
 
 def payload(d: Delegate, task: str, repo: Path) -> dict:
-    return {"argv": [a.replace("{task}", task) for a in d.argv], "repo": str(repo.resolve())}
+    """What gets approved. The commit is part of it, so new commits need a new approval."""
+    if task.startswith("-"):
+        raise NotApproved("a task cannot start with a dash, the tool could read it as an option")
+    root, commit = _git(repo, "rev-parse", "--show-toplevel"), _git(repo, "rev-parse", "HEAD")
+    return {"argv": [a.replace("{task}", task) for a in d.argv], "repo": root, "commit": commit}
+
+
+def changes(tree: Path) -> str:
+    """Files the delegate touched, committed or not."""
+    try:
+        start = _git(tree, "reflog", "--format=%H").splitlines()[-1]
+        return "\n".join(filter(None, [_git(tree, "diff", "--stat", start), _git(tree, "status", "--short")]))
+    except NotApproved:
+        return "(could not read the worktree)"
 
 
 def run_delegate(d: Delegate, task: str, repo: Path, approval: Approval, base: Path) -> tuple[Result, Path, str]:
     """Run the whole task in a fresh worktree and branch. Nothing is merged."""
     plan = payload(d, task, repo)
     approval.spend("external_send", plan)
-    root = Path(_git(repo, "rev-parse", "--show-toplevel"))
+    root = Path(plan["repo"])
     branch = f"hearth/{uuid.uuid4().hex[:8]}"
     tree = base / branch.replace("/", "-")
     os.makedirs(base, mode=0o700, exist_ok=True)
-    _git(root, "worktree", "add", "-b", branch, str(tree), "HEAD")
+    _git(root, "worktree", "add", "-b", branch, str(tree), plan["commit"])
     return execute(plan["argv"], tree, delegate_env(), d.timeout, 500_000), tree, branch

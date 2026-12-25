@@ -29,9 +29,11 @@ def estimate_tokens(req: Request) -> int:
     return sum(len(m["content"]) for m in messages(req)) // 3 + 50
 
 
-def factors(m: ModelEntry, store: Store, task: str) -> dict[str, float]:
+def factors(m: ModelEntry, store: Store, task: str, prefer: list[str] | None = None) -> dict[str, float]:
     """Everything that ranks a model for a task. The score is the plain sum."""
     f = {"quality": m.quality}
+    if m.id in (prefer or []):
+        f["project"] = 3.0
     passed, total = store.eval_rate(m.id, task)
     if total >= 3:  # 75 percent is neutral, from -1.5 at zero to +0.5 at full marks
         f["evals"] = 2 * (passed / total - 0.75)
@@ -90,7 +92,7 @@ def decide(
             ok.append(m)
     if req.model and not refused and not ok:
         refused[req.model] = "not in the allowlist"
-    parts = {m.id: factors(m, store, task) for m in ok}
+    parts = {m.id: factors(m, store, task, req.prefer) for m in ok}
     # Local first, unless the user chose cloud first, which only ever applies to public questions.
     cloud = cloud_first and tier == Tier.public
     ok.sort(key=lambda m: (m.local == cloud, -sum(parts[m.id].values())))
@@ -131,7 +133,7 @@ async def run(
     tries = d.candidates[: min(max_fallbacks, 2) + 1]
     for attempt, mid in enumerate(tries):
         entry, started, sent, usage = by_id[mid], time.time(), False, Usage()
-        extra = json.dumps([req.history, req.think])
+        extra = json.dumps([req.history, req.think, req.notes])
         key = store.cache_key(mid, d.tier.value, req.prompt, req.context, extra)
 
         def log(ok: int, error: str | None = None, cached: int = 0) -> None:
@@ -173,6 +175,8 @@ async def run(
             log(0, str(e))
             if e.cooldown:
                 store.set_cooldown(mid, e.cooldown)
+            if sent:
+                e.partial_model = mid
             # Never fall back after partial streaming.
             if sent or not e.retryable or attempt == len(tries) - 1:
                 raise

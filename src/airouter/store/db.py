@@ -26,8 +26,18 @@ CREATE TABLE IF NOT EXISTS eval_results(id INTEGER PRIMARY KEY, ts REAL, rev TEX
   case_id TEXT, task TEXT, ok INT, ms INT, why TEXT);
 CREATE INDEX IF NOT EXISTS eval_latest ON eval_results(model, case_id, id);
 CREATE INDEX IF NOT EXISTS ledger_model ON ledger(model, id);
+CREATE TABLE IF NOT EXISTS projects(name TEXT PRIMARY KEY, body TEXT);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 """
+
+# Columns added after 1.0. Older databases gain them when they are opened.
+ADDED = [
+    ("jobs", "attempts", "INT DEFAULT 0"),
+    ("jobs", "not_before", "REAL DEFAULT 0"),
+    ("jobs", "finished", "REAL"),
+    ("answers", "chat", "TEXT DEFAULT ''"),
+    ("answers", "replaced", "INT DEFAULT 0"),
+]
 
 
 def sha(s: str) -> str:
@@ -55,6 +65,13 @@ class Store:
                     raise
                 time.sleep(0.05)
         self.db.executescript(SCHEMA)
+        for table, col, kind in ADDED:
+            if col not in {r[1] for r in self.db.execute(f"PRAGMA table_info({table})")}:
+                try:
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
+                except crypto.LOCKED as e:
+                    if "duplicate" not in str(e):  # another process added it first
+                        raise
 
     def log(self, **f) -> None:
         cols = ",".join(f)
@@ -69,8 +86,18 @@ class Store:
 
     def save_answer(self, source: str, model: str, req: Request, d: Decision, answer: str) -> None:
         self.db.execute(
-            "INSERT INTO answers(ts,source,model,tier,task,request,answer,decision) VALUES(?,?,?,?,?,?,?,?)",
-            (time.time(), source, model, d.tier.value, d.task, req.model_dump_json(), answer, d.model_dump_json()),
+            "INSERT INTO answers(ts,source,model,tier,task,request,answer,decision,chat) VALUES(?,?,?,?,?,?,?,?,?)",
+            (
+                time.time(),
+                source,
+                model,
+                d.tier.value,
+                d.task,
+                req.model_dump_json(),
+                answer,
+                d.model_dump_json(),
+                req.chat,
+            ),
         )
         self.db.commit()
 

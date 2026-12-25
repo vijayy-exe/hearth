@@ -19,6 +19,7 @@ class ProviderError(Exception):
     def __init__(self, msg: str, retryable: bool = True, cooldown: float = 0, remaining: int | None = None):
         super().__init__(msg)
         self.retryable, self.cooldown, self.remaining = retryable, cooldown, remaining
+        self.partial_model = ""  # set when this model had already started to answer
 
 
 class Provider(Protocol):
@@ -40,8 +41,11 @@ def user_text(prompt: str, context: str) -> str:
 
 
 def messages(req: Request) -> list[dict[str, str]]:
+    system = DATA_SYSTEM if req.has_untrusted else SYSTEM
+    if req.notes:
+        system += f"\n\nBackground the user saved for you:\n{req.notes}"
     return [
-        {"role": "system", "content": DATA_SYSTEM if req.has_untrusted else SYSTEM},
+        {"role": "system", "content": system},
         *req.history,
         {"role": "user", "content": user_text(req.prompt, req.context)},
     ]

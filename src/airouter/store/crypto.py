@@ -6,6 +6,8 @@ import os
 import re
 import secrets as rnd
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -57,14 +59,13 @@ def _counts(db: Any) -> dict[str, int]:
     return {n: db.execute(f'SELECT count(*) FROM "{n}"').fetchone()[0] for n in names}
 
 
-def convert(path: Path, old: str | None, new: str | None) -> None:
-    """Rewrite the database under another key, or none. The original stays until the copy is checked."""
-    tmp = path.with_suffix(".converting")
-    tmp.unlink(missing_ok=True)
+@contextmanager
+def exclusive(path: Path, key: str | None) -> Iterator[Any]:
+    """Hold the database so that no other process can use it, or refuse at once."""
     db = cipher.connect(str(path), timeout=2, isolation_level=None)
     try:
-        if old:
-            db.execute(f"PRAGMA key={_pragma(old)}")
+        if key:
+            db.execute(f"PRAGMA key={_pragma(key)}")
         try:  # leaving WAL mode only works when no other process has the file open
             db.execute("PRAGMA journal_mode=DELETE")
             db.execute("PRAGMA locking_mode=EXCLUSIVE")
@@ -72,22 +73,49 @@ def convert(path: Path, old: str | None, new: str | None) -> None:
             db.execute("COMMIT")
         except cipher.OperationalError as e:
             raise CryptoError("another Hearth process is using the database, close it and try again") from e
-        before = _counts(db)
-        os.close(os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-        db.execute(f"ATTACH DATABASE ? AS target KEY {_pragma(new) if new else chr(39) * 2}", (str(tmp),))
-        db.execute("SELECT sqlcipher_export('target')").fetchone()
-        db.execute("DETACH DATABASE target")
-        copy = connect(tmp, new)
-        try:
-            same = _counts(copy) == before
-            sound = copy.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-        finally:
-            copy.close()
-        if not same or not sound or is_encrypted(tmp) != bool(new):
-            raise CryptoError("the converted copy did not match, nothing was changed")
-        os.replace(tmp, path)
-        for side in ("-wal", "-shm", "-journal"):
-            Path(f"{path}{side}").unlink(missing_ok=True)
+        yield db
     finally:
         db.close()
+
+
+def drop_sidecars(path: Path) -> None:
+    for side in ("-wal", "-shm", "-journal"):
+        Path(f"{path}{side}").unlink(missing_ok=True)
+
+
+def sound(path: Path, key: str | None) -> bool:
+    """True when the file opens with this key and passes SQLite's own check."""
+    try:
+        db = connect(path, key)
+    except (CryptoError, *ERRORS):
+        return False
+    try:
+        return db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    except ERRORS:
+        return False
+    finally:
+        db.close()
+
+
+def convert(path: Path, old: str | None, new: str | None) -> None:
+    """Rewrite the database under another key, or none. The original stays until the copy is checked."""
+    tmp = path.with_suffix(".converting")
+    tmp.unlink(missing_ok=True)
+    try:
+        with exclusive(path, old) as db:
+            before = _counts(db)
+            os.close(os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+            db.execute(f"ATTACH DATABASE ? AS target KEY {_pragma(new) if new else chr(39) * 2}", (str(tmp),))
+            db.execute("SELECT sqlcipher_export('target')").fetchone()
+            db.execute("DETACH DATABASE target")
+            copy = connect(tmp, new)
+            try:
+                same = _counts(copy) == before
+            finally:
+                copy.close()
+            if not same or not sound(tmp, new) or is_encrypted(tmp) != bool(new):
+                raise CryptoError("the converted copy did not match, nothing was changed")
+            os.replace(tmp, path)
+            drop_sidecars(path)
+    finally:
         tmp.unlink(missing_ok=True)

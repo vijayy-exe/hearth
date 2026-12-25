@@ -27,6 +27,15 @@
 | Flagged cases keep their tier | feedback.py | test_flag_review_makes_a_case_that_keeps_its_tier |
 | Encryption at rest, key only in Keychain | store/crypto.py | test_encrypt_* |
 | Wipe needs a person | cli_data.py | test_wipe_needs_confirmation_and_spares_other_files |
+| Daemon needs the Keychain token, socket is private | daemon.py | test_daemon_refuses_a_wrong_token_and_serves_nothing, test_daemon_streams_answers_and_reports_health |
+| Daemon has no tool or approval operation | daemon.py | test_daemon_has_no_tool_or_approval_operation |
+| No second answer after the daemon took a question | session.py `routed` | test_ask_falls_back_only_before_the_question_is_sent |
+| Logs hold no questions and stay private when rotated | daemon.py | test_questions_never_reach_the_log, test_log_rotates_and_is_private |
+| A job retry never switches model after partial output | jobs.py | test_no_other_model_after_a_partial_answer |
+| Backups keep encryption, restore is checked first | store/backup.py | test_backup_and_restore, test_a_damaged_backup_changes_nothing, test_restoring_an_open_backup_keeps_encryption_on |
+| Project notes stay in their tier | projects.py | test_project_notes_never_go_to_a_more_exposed_tier |
+| Asking again cannot change the tier | talk.py | test_again_keeps_the_tier |
+| Delegate approval covers the commit | tools/delegate.py | test_delegate_approval_covers_the_commit_and_times_out |
 | Terminal control characters removed | cli.py `clean` | test_control_characters_are_removed |
 | Audit log tamper evident | store `audit` | test_exact_cache_and_audit_chain, test_audit_chain_with_two_writers |
 

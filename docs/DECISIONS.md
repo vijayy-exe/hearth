@@ -42,3 +42,21 @@
   times, so reranking is off by default.
 - **Internal is local only for now.** No vendor policy has been checked by a person, so no cloud model qualifies.
 - **Answers are kept for 90 days** so that `ask why`, thumbs and flags work. Set `save = false` to stop that.
+
+# Phase B decisions, 2026-12-25
+
+- **The daemon is back.** The 1.0 reason to leave it out was that only `ask --bg` needed it. Backups, retries after a
+  restart and the dashboard need it too. It stays optional: every command works without it.
+- **The launchd agent is only installed on request,** because it is a login item.
+- **Retries** wait 30 seconds, 2 minutes and 10 minutes, then stop. Refusals by a rule are not retried. If a model had
+  already begun to answer, the retry uses the same model, so the no fallback rule holds across tries.
+- **Battery and heat hold local jobs only.** A public job that goes to the cloud passes a held local one.
+- **Notifications name the job number only,** since they can show on a locked screen.
+- **Projects are stored in the database, not in the folder,** so a cloned repository cannot set its own tier. Their notes
+  are left out when a question is more exposed than the project.
+- **Asking again keeps the tier** the question had.
+- **Embedding model: `nomic-embed-text`.** Measured with `ask search-bench` on 24 questions, 12 of them reworded to share
+  few words with the docs. Top six: keywords 18, with nomic 22, with embeddinggemma 22. First place: 8, 10, 10. They tie,
+  so the smaller download wins. On the 12 plain questions alone, keywords did one better in the top six.
+- **Antigravity** has an official headless command, `agy -p`, in its docs. It is not installed here and open issues
+  report that it hangs or prints nothing under another program, so its entry is unverified and off.

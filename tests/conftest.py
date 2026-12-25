@@ -7,7 +7,7 @@ import pytest
 
 import airouter.providers.gemini as gem
 import airouter.providers.openai_compat as oai
-from airouter import cli, cli_data, secrets, session
+from airouter import cli, cli_data, jobs, secrets, session
 
 
 @pytest.fixture(autouse=True)
@@ -22,6 +22,9 @@ def isolated(tmp_path, monkeypatch):
         monkeypatch.setattr(mod, "get_secret", chain.get, raising=False)
     monkeypatch.setattr(cli_data, "set_secret", chain.__setitem__)
     monkeypatch.setattr(cli_data, "delete_secret", lambda n: chain.pop(n, None))
+    monkeypatch.setattr(secrets, "set_secret", chain.__setitem__)
+    monkeypatch.setattr(jobs, "notify", lambda *a: None)
+    monkeypatch.setattr(jobs, "spawn_worker", lambda: None)
     return chain
 
 

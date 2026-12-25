@@ -20,6 +20,9 @@ class Request(BaseModel):
     model: str | None = None  # explicit override (still policy checked)
     think: bool = False
     long: bool = False  # read the context in pieces on this Mac first
+    notes: str = ""  # saved by the user, so trusted, unlike context
+    prefer: list[str] = Field(default_factory=list)  # model ids a project prefers
+    chat: str = ""  # groups the turns of one conversation
     untrusted: bool = False  # set when earlier turns carried file or pipe text
 
     @property
@@ -27,7 +30,7 @@ class Request(BaseModel):
         return self.untrusted or bool(self.context)
 
     def chars(self) -> int:
-        return len(self.prompt) + len(self.context) + sum(len(h["content"]) for h in self.history)
+        return len(self.prompt) + len(self.context) + len(self.notes) + sum(len(h["content"]) for h in self.history)
 
 
 class ModelEntry(BaseModel):
