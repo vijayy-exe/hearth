@@ -33,6 +33,12 @@ class Request(BaseModel):
         return len(self.prompt) + len(self.context) + len(self.notes) + sum(len(h["content"]) for h in self.history)
 
 
+OPENAI = "https://api.openai.com/v1"
+XAI = "https://api.grok.com/v1"
+GOOGLE = "https://generativelanguage.googleapis.com/v1beta"
+GOOGLE_KEY = "GEMINI_PAID_API_KEY"  # apart from the free key, so a free entry can never charge
+
+
 class ModelEntry(BaseModel):
     id: str
     provider: str
@@ -56,11 +62,19 @@ class ModelEntry(BaseModel):
     price_out: float = 0
     price_url: str = ""
     max_output: int = 0  # tokens, thinking included
+    max_thinking: int = 0  # tokens of thinking on top, for a vendor whose ceiling leaves thinking out
+    note: str = ""  # what to know before turning it on
     spend_limit: float = 0  # US dollars a month for all paid models, always taken from policy.toml
 
     @property
     def name(self) -> str:
         return self.id.split("/", 1)[-1]
+
+    @property
+    def vendor(self) -> str:
+        if self.provider == "openai_compat":
+            return {OPENAI: "OpenAI", XAI: "xAI"}.get(self.base_url, self.id.split("/")[0])
+        return {"anthropic": "Anthropic", "gemini": "Google"}.get(self.provider, self.provider)
 
     @property
     def local(self) -> bool:
@@ -72,6 +86,7 @@ class Usage(BaseModel):
 
     tokens_in: int = 0
     tokens_out: int = 0
+    usd: float | None = None  # the bill itself, from a vendor that sends it
     remaining: int | None = None  # requests left today, from rate limit headers
 
 

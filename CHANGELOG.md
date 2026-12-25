@@ -2,6 +2,15 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.3.0, 2026-12-25
+
+Added
+- Grok and paid Gemini with your own API key, off by default and under the same monthly limit as Claude and OpenAI
+- What to know before turning a paid model on, in the terminal and on the Models page
+
+Changed
+- Paid models may think for up to five minutes without sending text. Before, the wait ended after one
+
 ## 1.2.1, 2026-12-25
 
 Added

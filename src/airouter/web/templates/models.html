@@ -19,14 +19,15 @@
 <header><h1>Models</h1></header>
 {% if not ollama %}<p class="note warn">⚠ Ollama is not running, so local models cannot answer. Open the Ollama app.</p>{% endif %}
 <section class="card"><h2>On this Mac</h2>{{ list(rows|selectattr("m.local")) }}</section>
-<section class="card"><h2>Claude and OpenAI</h2>
+<section class="card"><h2>Claude, OpenAI, Gemini and Grok</h2>
 <p>Use them with your own API key. They charge your account, so they are off until you turn one on. Hearth uses one only when you pick it, and never for a private question.</p>
 <p class="spend">{% if limit %}${{ "%.2f"|format(spent) }} of ${{ "%.2f"|format(limit) }} used this month{{ meter }}{% else %}No monthly limit is set. Turning a model on asks for one.{% endif %}</p>
 <div class="scroll"><table class="list"><tr><th>Model</th><th>State</th><th class="num">Price in</th><th class="num">Price out</th><th>Key</th><th></th></tr>
-{% for r in paid %}<tr><th scope="row">{{ r.m.name }}<br><small class="dim">{{ "Anthropic" if r.m.provider == "anthropic" else "OpenAI" }}, short name {{ r.m.aliases[0] }}</small></th>{{ state(r) }}
+{% for r in paid %}<tr><th scope="row">{{ r.m.name }}<br><small class="dim">{{ r.m.vendor }}, short name {{ r.m.aliases[0] }}</small></th>{{ state(r) }}
 <td class="num">{{ usd(r.m.price_in) }}</td><td class="num">{{ usd(r.m.price_out) }}</td><td>{{ "key saved" if r.key else "no key" }}</td>
 <td class="acts">{% if r.m.enabled %}{{ acts(r) }}{% else %}<button type="button" class="quiet" data-copy="{{ command }} paid on {{ r.m.aliases[0] }}">Copy command to turn on</button>{% endif %}</td></tr>{% endfor %}</table></div>
-<p class="dim">Prices are US dollars for a million tokens. Paste the command in the Terminal app. It asks for your API key, a monthly limit and a yes. Then start a new chat, set Tier to public and pick the model. A Claude or ChatGPT subscription does not work here.</p>
+<p class="dim">Prices are US dollars for a million tokens. Paste the command in the Terminal app. It asks for your API key, a monthly limit and a yes. Then start a new chat, set Tier to public and pick the model. A subscription, such as Claude or ChatGPT, does not work here.</p>
+{% for text, names in notes %}<p class="dim"><strong>{{ names|join(", ") }}:</strong> {{ text }}</p>{% endfor %}
 {% if shipped %}<p class="note">First run <code>{{ command }} init</code>. It makes your own settings folder.</p>{% endif %}
 </section>
 <section class="card"><h2>Free cloud models</h2>{{ list(free) }}

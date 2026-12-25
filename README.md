@@ -37,7 +37,7 @@ answers with models that run on the Mac, and shows its reasons.</p>
 |---|---|
 | 🏠 **Private by default** | Private questions are answered on this Mac only, also when a model fails. |
 | ☀️ **Plans your day** | Finds mail that needs you, promises, deadlines and clashes. It reads Mail and Calendar and cannot send or change anything. |
-| 🪙 **Free unless you decide** | Only models on a reviewed list can be called. Claude and OpenAI work with your own key, by name only, up to a monthly limit you set. |
+| 🪙 **Free unless you decide** | Only models on a reviewed list can be called. Claude, OpenAI, Gemini and Grok work with your own key, by name only, up to a monthly limit you set. |
 | 🔍 **Shows its reasons** | Every answer can tell you which model gave it, and why, factor by factor. |
 | ✋ **Asks before it acts** | File changes and commands wait for your approval of the exact text. |
 | 📏 **Measures itself** | Built in tests, thumbs and flags show which model does what well, and move the ranking. |
@@ -95,7 +95,7 @@ flowchart LR
     Q([Your question]) --> T{Tier}
     T -->|private, the default| L[Models on this Mac]
     T -->|public| C[Free cloud models you turned on]
-    T -->|public, and you name it| P[Claude or OpenAI, up to your limit]
+    T -->|public, and you name it| P[Claude, OpenAI, Gemini or Grok, up to your limit]
     P --> A
     C -. if they fail .-> L
     L --> A([Answer, with its reasons])
@@ -198,24 +198,32 @@ last billing check, shown by `ask billing`. `ask init` guides you, or by hand:
 4. Ask with `--public`. Cloud models answer public questions first and local models are the
    backup. Set `public_order = "local_first"` in `~/.config/hearth/policy.toml` to reverse that.
 
-## Use Claude or OpenAI with your own account (optional)
-This costs money at the vendor, so it is off until you turn it on. You need an API key. A Claude or ChatGPT subscription
-is a different thing, and Hearth does not use its login.
+## Use Claude, OpenAI, Gemini or Grok with your own account (optional)
+This costs money at the vendor, so it is off until you turn it on. You need an API key. A
+subscription, such as Claude or ChatGPT, is a different thing, and Hearth does not use its login.
 
 ```bash
 ask paid                            # models, prices, and what you spent this month
-ask paid on claude                  # asks for your key, a monthly limit and a yes. Also: gpt, sonnet, haiku, sol, luna
+ask paid on claude                  # asks for your key, a monthly limit and a yes. Also: gpt, gemini, grok and more
 ask "question" --public --model claude
 ask paid limit 5                    # US dollars a month for all of them together
 ask paid off claude
 ```
 
-The Models page shows the same, with a button that copies the command. In Chat, choose the public tier and pick the model in the Model menu. A paid model is never chosen for you, never
-used as a backup and never sees private text. Before each question Hearth sets aside the most it could cost and refuses
+The Models page shows the same, with a button that copies the command. In Chat, choose the public tier and pick the
+model in the Model menu. A paid model is never chosen for you, never used as a backup and never sees private text. Before each question Hearth sets aside the most it could cost and refuses
 if that does not fit in the limit. It counts on this Mac only, so also set a limit in the vendor's console. Prices were
-read from [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) and
-[OpenAI](https://developers.openai.com/api/docs/pricing) on 2026-12-25 and need your check every 30 days. This was
+read from [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing),
+[OpenAI](https://developers.openai.com/api/docs/pricing), [Google](https://ai.google.dev/gemini-api/docs/pricing) and
+[xAI](https://docs.x.ai/developers/pricing) on 2026-12-25 and need your check every 30 days. This was
 tested with a fake server and never with a paid account.
+
+- **Grok 4.7** has no limit on how long it thinks, so Hearth sets aside at least $3.00 for each question and gives back
+  what was not used. With a limit of $5, ask one at a time. An answer that breaks off counts in full.
+  `grok-lite` answers without thinking and needs far less.
+- **Paid Gemini** uses its own key, `GEMINI_PAID_API_KEY`, so the free Gemini entry can never charge you. Take the key
+  from a Google project with billing on. With a free project Google may use your text to improve its products.
+- **Groq is not Grok.** Groq is the free service in the section above.
 
 ## Limits
 - Local models of this size make mistakes. Check anything that matters.

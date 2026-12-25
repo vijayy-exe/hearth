@@ -10,7 +10,7 @@ import typer
 
 from . import secrets
 from .config import PROJECT_CONFIG, add_shipped, find_config_dir, paid_catalogue, set_fields, set_policy
-from .policy.engine import find_model
+from .policy.engine import cost, find_model
 from .session import Session, app, confirm, fail
 from .types import ModelEntry
 
@@ -21,12 +21,22 @@ def price(m: ModelEntry) -> str:
     return f"${m.price_in:g} in and ${m.price_out:g} out for a million tokens"
 
 
+def before(m: ModelEntry) -> str:
+    """What to know before turning this one on."""
+    held = cost(m, 0, m.max_output + m.max_thinking)
+    more = (
+        f"{m.vendor} sets no limit on thinking, so Hearth sets aside at least ${held:.2f} of your monthly limit for each "
+        "question, and gives back what was not used."
+    )
+    return " ".join(x for x in (more if m.max_thinking else "", m.note) if x)
+
+
 def show(s: Session) -> None:
     limit = s.policy["paid"]["monthly_limit"]
     typer.echo(f"${s.store.spent():.2f} of ${limit:.2f} used this month." if limit else "Off. No monthly limit is set.")
     for m in paid_catalogue():
         key = "key saved" if secrets.get_secret(m.key_name) else "no key"
-        typer.echo(f"{'on ' if m.enabled else 'off'} {m.aliases[0]:8} {m.name:20} {price(m)}, {key}")
+        typer.echo(f"{'on ' if m.enabled else 'off'} {m.aliases[0]:10} {m.name:22} {price(m)}, {key}")
     typer.echo('\nTurn one on: ask paid on claude\nUse it:      ask "question" --public --model claude')
 
 
@@ -55,7 +65,7 @@ def turn_on(s: Session, m: ModelEntry) -> None:
     if not secrets.get_secret(m.key_name):
         if not person:
             raise fail(f"first save your API key, in a terminal: ask set-key {m.key_name}")
-        typer.echo(f"{m.name} needs your own API key. A Claude or ChatGPT subscription is a different thing.")
+        typer.echo(f"{m.name} needs your own API key. A subscription, such as Claude or ChatGPT, is a different thing.")
         set_key(m.key_name, typer.prompt("Paste it once, nothing will show, then press Return", hide_input=True))
     if not s.policy["paid"]["monthly_limit"]:
         if not person:
@@ -63,9 +73,11 @@ def turn_on(s: Session, m: ModelEntry) -> None:
         set_limit(s, typer.prompt("Most to spend a month on all paid models, in US dollars"))
         s = Session()
     limit = s.policy["paid"]["monthly_limit"]
+    know = f"{text}\n" if (text := before(m)) else ""
     if not confirm(
         f"Turn on {m.id}\nPrice: {price(m)}. Check that it is still right: {m.price_url}\n"
         f"It charges your account, up to ${limit:.2f} a month for all paid models together.\n"
+        f"{know}"
         "It answers only public questions, and only when you pick it. The vendor receives that text and may keep it."
     ):
         raise fail("nothing changed")
@@ -82,7 +94,7 @@ def paid(
     action: str = typer.Argument("show", help="show, on, off or limit"),
     value: str = typer.Argument(None, help="A model for on and off, US dollars for limit"),
 ):
-    """Claude and OpenAI through your own API key, with a monthly limit. Off by default."""
+    """Claude, OpenAI, Gemini and Grok through your own API key, with a monthly limit. Off by default."""
     s = Session()
     if action == "show":
         return show(s)

@@ -4,8 +4,8 @@ Project: Hearth (folder `ai-router`, package `airouter`), CLI `ask`. Read `docs/
 
 ## Hard rules (never break)
 1. Free unless the account holder decides. A model is callable only if it is in `allowlist.toml`, `enabled = true`,
-   reviewed within `max_age_days`. Refuse before any network I/O. Paid models are Claude and OpenAI only, by the user's own
-   API key, off by default, public only, used only when named, never automatic or a fallback, and refused when the highest
+   reviewed within `max_age_days`. Refuse before any network I/O. Paid models are Claude, OpenAI, Gemini and Grok only, by
+   the user's own API key, off by default, public only, used only when named, never automatic or a fallback, and refused when the highest
    possible price does not fit in `[paid] monthly_limit`. Never add auto top up or other paid providers.
 2. Privacy first. Default tier is private. Private content never goes to a cloud provider, including fallback.
    Free Gemini API is public only.

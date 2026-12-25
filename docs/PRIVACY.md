@@ -4,8 +4,10 @@
 - Private questions: nothing.
 - Public questions: the question, attached text and conversation go to the cloud model that answers. The vendor may
   keep or use them. Cloud models are off until you turn one on.
-- Claude or OpenAI, if you turn one on: the same, for a public question where you picked that model. Claude Opus 5.6
-  requires 30 days of data retention at Anthropic.
+- Claude, OpenAI, paid Gemini or Grok, if you turn one on: the same, for a public question where you picked that model. Claude Opus 5.6
+  requires 30 days of data retention at Anthropic. xAI keeps questions and answers for 30 days and says it does not
+  train on them without permission. Google says it does not use paid text to improve its products, but may use text sent
+  with a key from a free project.
 - Mail, calendar and reminders: nothing. A draft you open and send goes out from your own mail app.
 - `ask delegate`: your repository goes to the vendor of that tool. It is off, and asks each time.
 - `ollama pull`: Ollama downloads a model. Your text is not part of that.

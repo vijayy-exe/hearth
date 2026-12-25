@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field, ValidationError
 from .. import checks, feedback, jobs, projects, secrets, talk
 from ..assistant import desk, reminders, sample, think, write
 from ..cli_assistant import WHAT, switch
+from ..cli_paid import before
 from ..config import DOCS_DIR, PROJECT_CONFIG, command, find_config_dir, paid_catalogue, set_fields, set_policy
 from ..fileguard import BLOCKED, MAX_BYTES, _is_blocked
 from ..providers.base import ProviderError
@@ -547,8 +548,13 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 {**data.model_row(s, m, have), "key": bool(secrets.get_secret(m.key_name))} for m in paid_catalogue()
             ]
             limit, spent = s.policy["paid"]["monthly_limit"], s.store.spent()
+            notes: dict[str, list[str]] = {}
+            for r in paid:
+                if text := before(r["m"]):
+                    notes.setdefault(text, []).append(r["m"].name)
             return page(
                 "models", s, rows=rows, free=[r for r in rows if not r["m"].local], paid=paid, limit=limit, spent=spent,
+                notes=notes.items(),
                 meter=Markup(render.meter(spent / limit, f"{spent / limit:.0%} of the monthly limit used")) if limit else "",
                 command=command(), path=find_config_dir() / "allowlist.toml", shipped=find_config_dir() == PROJECT_CONFIG,
                 ollama=have is not None,

@@ -214,7 +214,9 @@ async def run(
             store.record_use(mid)
             log(0, "interrupted")
             raise
-        if held and usage.tokens_in and usage.tokens_out:
+        if held and usage.usd is not None:
+            store.settle(held, usage.usd)
+        elif held and usage.tokens_in and usage.tokens_out:
             store.settle(held, cost(entry, usage.tokens_in, usage.tokens_out))
         store.record_use(mid, usage.remaining)
         if use_cache:

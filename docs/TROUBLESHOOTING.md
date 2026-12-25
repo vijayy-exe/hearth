@@ -24,7 +24,10 @@ Run `ask doctor` first. It names each problem and the command that fixes it. Thi
 - **No new mail:** open the Mail app. Hearth does not open it for you.
 - **A paid model is refused over the limit:** see `ask paid`. An answer that broke off counts at its highest price, since
   its real bill is unknown. The count starts again each month, in UTC.
-- **"the API key was refused":** save it again with `ask set-key ANTHROPIC_API_KEY` or `ask set-key OPENAI_API_KEY`.
+- **"the API key was refused":** save it again with `ask set-key` and its name: `ANTHROPIC_API_KEY`,
+  `OPENAI_API_KEY`, `GEMINI_PAID_API_KEY` or `XAI_API_KEY`.
+- **Grok is refused over the limit.** It needs at least $3.00 of your limit free for each question. Use `grok-lite`, or
+  raise the limit with `ask paid limit`.
 
 ## Other things
 - **The dashboard says Signed out.** Run `ask dashboard`. Its link works once, for a minute.

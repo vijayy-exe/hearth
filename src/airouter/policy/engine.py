@@ -5,12 +5,12 @@ from datetime import date
 from urllib.parse import urlsplit
 
 from ..providers.base import messages
-from ..types import ModelEntry, Request, Tier
+from ..types import GOOGLE_KEY, OPENAI, XAI, ModelEntry, Request, Tier
 
 NO_TRAIN_MAX_AGE = 90
-OPENAI = "https://api.openai.com/v1"
-CHARGING = ("openai.com", "anthropic.com")
-PAID_BYTES = 100_000  # longer input can cost more for each token at both vendors
+PAID = {("anthropic", ""), ("openai_compat", OPENAI), ("openai_compat", XAI), ("gemini", "")}
+CHARGING = ("openai.com", "anthropic.com", "x.ai", "grok.com")
+PAID_BYTES = 100_000  # longer input can cost more for each token at some vendors
 
 
 def fresh_date(value: str, max_age_days: int, today: date | None = None) -> bool:
@@ -42,11 +42,17 @@ def hard_rule(entry: ModelEntry, tier: Tier, today: date | None = None) -> str |
             return "Ollama cloud models do not run on this Mac"
         return None
     host = (urlsplit(entry.base_url).hostname or "").rstrip(".")
-    charges = entry.provider == "anthropic" or any(host == d or host.endswith("." + d) for d in CHARGING)
+    charges = (
+        entry.provider == "anthropic"
+        or entry.key_name == GOOGLE_KEY
+        or any(host == d or host.endswith("." + d) for d in CHARGING)
+    )
     if charges and not entry.paid:
         return "this vendor charges for use, so its entry needs paid = true"
-    if entry.paid and (entry.provider, entry.base_url) not in (("anthropic", ""), ("openai_compat", OPENAI)):
-        return "only Claude and OpenAI, at their own addresses, can be paid models"
+    if entry.paid and (entry.provider, entry.base_url) not in PAID:
+        return "only Claude, OpenAI, Gemini and Grok, at their own addresses, can be paid models"
+    if entry.paid and entry.provider == "gemini" and entry.key_name != GOOGLE_KEY:
+        return f"paid Gemini needs its own key, {GOOGLE_KEY}"
     if entry.provider not in ("gemini", "openai_compat", "anthropic"):
         return f"unknown provider {entry.provider}"
     if tier == Tier.private:
@@ -82,7 +88,10 @@ def check(entry: ModelEntry, tier: Tier, max_age_days: int, today: date | None =
     if why := hard_rule(entry, tier, today):
         return why
     if entry.paid:
-        if not all(math.isfinite(x) and x > 0 for x in (entry.price_in, entry.price_out, entry.max_output)):
+        if (
+            not all(math.isfinite(x) and x > 0 for x in (entry.price_in, entry.price_out, entry.max_output))
+            or entry.max_thinking < 0
+        ):
             return "its price or longest answer is missing in allowlist.toml"
         return None if entry.spend_limit > 0 else "set a monthly limit first with: ask paid limit 5"
     if not entry.local and not fresh_date(entry.billing_confirmed, max_age_days, today):
@@ -113,4 +122,4 @@ def input_bytes(req: Request) -> int:
 
 def worst_cost(entry: ModelEntry, req: Request) -> float:
     """The most this could be billed. A token is never shorter than a byte, and output has a ceiling."""
-    return cost(entry, input_bytes(req), entry.max_output)
+    return cost(entry, input_bytes(req), entry.max_output + entry.max_thinking)

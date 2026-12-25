@@ -110,3 +110,16 @@
 - **Drafts are mailto links.** Hearth needs no code that writes mail, and the person sees the text and address in their own
   mail app before sending.
 - **The mail copy has its own file.** It can be read again, so it is not backed up. Reminders cannot, so they are.
+
+# Version 1.3 decisions, 2026-12-25
+- **Grok and paid Gemini are allowed.** The account holder asked for both. Rule 1 in CLAUDE.md now names four vendors.
+- **Grok 4.7 sets aside its whole context.** xAI says `max_completion_tokens` does not count thinking
+  (https://docs.x.ai/developers/rest-api-reference/inference/chat-completions, read 2026-12-25), and no other setting
+  limits it. The context of 500,000 tokens does, which is $3.00 at the output price. The other choice was to guess a
+  usual amount, but then the monthly limit could be passed.
+- **Grok 4.3 never thinks.** It is the one Grok that can turn thinking off, so its price has a real ceiling.
+- **xAI's own bill is used.** Each answer carries the exact price. A question it refuses with status 403 counts in full,
+  since xAI bills questions that break its rules.
+- **Paid Gemini has a key of its own.** Google uses one kind of key for free and paid use. With one shared name, turning
+  on billing would have made the free entry charge.
+- **The API address is api.grok.com.** xAI's documentation at docs.x.ai now forwards to docs.grok.com and names it.

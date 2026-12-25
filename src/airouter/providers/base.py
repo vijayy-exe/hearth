@@ -69,6 +69,18 @@ def parse(raw: str) -> dict[str, Any]:
     return d
 
 
+def refused(code: int, paid: bool) -> str:
+    """What an error status means for the person who pays."""
+    why = {
+        400: "http 400, check the API key and that the account may use this model",
+        401: "the API key was refused",
+        402: "the account has no credits",
+        403: "the vendor refused this question, or the API key may not use this model",
+        404: "the account does not have this model",
+    }
+    return why.get(code, f"http {code}") if paid else f"http {code}"
+
+
 def number(value: str | None) -> float | None:
     try:
         return float(value) if value is not None else None

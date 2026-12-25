@@ -6,8 +6,10 @@ from collections.abc import AsyncIterator
 import httpx
 
 from ..secrets import get_secret
-from ..types import ModelEntry, Request, Usage
-from .base import STOPPED, ProviderError, messages, number, parse
+from ..types import XAI, ModelEntry, Request, Usage
+from .base import STOPPED, ProviderError, messages, number, parse, refused
+
+PAID_WAIT = httpx.Timeout(300, connect=5)  # a model can think for minutes, and a lost answer still costs money
 
 
 def _need(name: str) -> str:
@@ -31,12 +33,20 @@ class OpenAICompatProvider:
             "stream": True,
             "stream_options": {"include_usage": True},
         }
+        xai = entry.base_url == XAI
         if entry.paid:
-            body |= {"max_completion_tokens": entry.max_output, "store": False}
-            body["reasoning_effort"] = "high" if req.think else "medium"
+            body |= {"max_completion_tokens": entry.max_output, "reasoning_effort": "high" if req.think else "medium"}
+            if not xai:
+                body["store"] = False
+            elif not entry.max_thinking:  # its ceiling leaves thinking out, so think only when that was set aside
+                body["reasoning_effort"] = "none"
         try:
             async with self.client.stream(
-                "POST", f"{base}/chat/completions", json=body, headers={"Authorization": f"Bearer {key}"}
+                "POST",
+                f"{base}/chat/completions",
+                json=body,
+                headers={"Authorization": f"Bearer {key}"},
+                timeout=PAID_WAIT if entry.paid else httpx.USE_CLIENT_DEFAULT,
             ) as r:
                 left = number(r.headers.get("x-ratelimit-remaining-requests"))
                 remaining = int(left) if left is not None else None
@@ -45,7 +55,9 @@ class OpenAICompatProvider:
                     why = "rate limited, or the account has no credits" if entry.paid else "rate limited"
                     raise ProviderError(why, cooldown=60 if wait is None else wait, remaining=remaining, charged=False)
                 if r.status_code != 200:
-                    raise ProviderError(f"http {r.status_code}", remaining=remaining, charged=False)
+                    # xAI bills a question that it stops for breaking its rules, and does not say with which status
+                    billed = xai and (r.status_code == 403 or r.status_code >= 500)
+                    raise ProviderError(refused(r.status_code, entry.paid), remaining=remaining, charged=billed)
                 usage, finished = Usage(remaining=remaining), False
                 async for line in r.aiter_lines():
                     if not line.startswith("data:"):
@@ -58,6 +70,10 @@ class OpenAICompatProvider:
                     if u := d.get("usage"):
                         usage.tokens_in = u.get("prompt_tokens", 0)
                         usage.tokens_out = u.get("completion_tokens", 0)
+                        if xai:  # thinking is billed, but reported apart
+                            usage.tokens_out += (u.get("completion_tokens_details") or {}).get("reasoning_tokens", 0)
+                            ticks = u.get("cost_in_usd_ticks")
+                            usage.usd = ticks / 1e10 if type(ticks) is int and ticks > 0 else None
                     for c in d.get("choices", [])[:1]:
                         if text := (c.get("delta") or {}).get("content"):
                             yield text

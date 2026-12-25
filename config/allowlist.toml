@@ -90,7 +90,8 @@ reviewed = ""
 
 # PAID MODELS. They charge YOUR account for each answer and use your own API key. Prices are US dollars for a million
 # tokens, read on 2026-12-25. Hearth uses one only when you name it, only for public questions, and stops before the
-# monthly limit in policy.toml. Turn one on with: ask paid on claude. A Claude or ChatGPT subscription is not an API key.
+# monthly limit in policy.toml. Turn one on with: ask paid on claude. A subscription, such as
+# Claude or ChatGPT, is not an API key.
 # OpenAI prices here include its cache write rate, 1.25 times input, which it can apply by itself.
 
 [[model]]
@@ -197,3 +198,102 @@ quality = 4
 enabled = false
 reviewed = ""
 billing_url = "https://platform.openai.com/settings/organization/billing"
+
+# Google. Prices are the paid rates. For Gemini 4 models the input price includes the cache write rate of 1.25 times that
+# Google starts on 2027-01-12. The paid key has its own name, so the free Gemini entry above can never use it.
+
+[[model]]
+id = "google/gemini-4-carbon"
+aliases = ["gemini", "carbon"]
+provider = "gemini"
+key_name = "GEMINI_PAID_API_KEY"
+paid = true
+price_in = 5
+price_out = 20
+price_url = "https://ai.google.dev/gemini-api/docs/pricing"
+max_output = 16000
+note = "Use a key from a Google project with billing on. With a free project Google may use your text to improve its products."
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 6
+enabled = false
+reviewed = ""
+billing_url = "https://aistudio.google.com/projects"
+
+[[model]]
+id = "google/gemini-helium"
+aliases = ["helium"]
+provider = "gemini"
+key_name = "GEMINI_PAID_API_KEY"
+paid = true
+price_in = 1.875
+price_out = 7.5
+price_url = "https://ai.google.dev/gemini-api/docs/pricing"
+max_output = 16000
+note = "Use a key from a Google project with billing on. With a free project Google may use your text to improve its products."
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 5
+enabled = false
+reviewed = ""
+billing_url = "https://aistudio.google.com/projects"
+
+[[model]]
+id = "google/gemini-3.5-flash-lite"
+aliases = ["flash-lite"]
+provider = "gemini"
+key_name = "GEMINI_PAID_API_KEY"
+paid = true
+price_in = 0.3
+price_out = 2.5
+price_url = "https://ai.google.dev/gemini-api/docs/pricing"
+max_output = 16000
+note = "Use a key from a Google project with billing on. With a free project Google may use your text to improve its products."
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 4
+enabled = false
+reviewed = ""
+billing_url = "https://aistudio.google.com/projects"
+
+# xAI. Its ceiling on answer length does not count thinking, so max_thinking holds the rest of the model's context, the
+# most it could think. Without max_thinking Hearth turns thinking off, which only grok-4.3 allows.
+
+[[model]]
+id = "xai/grok-4.7"
+aliases = ["grok"]
+provider = "openai_compat"
+base_url = "https://api.grok.com/v1"
+key_name = "XAI_API_KEY"
+paid = true
+price_in = 2
+price_out = 6
+price_url = "https://docs.x.ai/developers/pricing"
+max_output = 16000
+max_thinking = 484000
+note = "xAI keeps questions and answers for 30 days."
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 6
+enabled = false
+reviewed = ""
+billing_url = "https://console.x.ai"
+
+[[model]]
+id = "xai/grok-4.3"
+aliases = ["grok-lite"]
+provider = "openai_compat"
+base_url = "https://api.grok.com/v1"
+key_name = "XAI_API_KEY"
+paid = true
+price_in = 1.25
+price_out = 2.5
+price_url = "https://docs.x.ai/developers/pricing"
+max_output = 16000
+note = "Answers without thinking first. xAI keeps questions and answers for 30 days."
+tiers = ["public"]
+capabilities = ["chat", "code", "long"]
+quality = 4
+enabled = false
+reviewed = ""
+billing_url = "https://console.x.ai"

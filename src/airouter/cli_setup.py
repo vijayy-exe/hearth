@@ -122,7 +122,7 @@ def init(check: bool = typer.Option(False, "--check", help="Only look, change no
         say(bool(good), f"{len(good)} local models ready" if good else "no local model is ready")
 
     cloud_setup()
-    say(None, "Have a Claude or OpenAI API account? Add it later with: ask paid on claude, or: ask paid on gpt")
+    say(None, "Have an API account at Claude, OpenAI, Gemini or Grok? See: ask paid")
     if service.agent_path().exists() or yes("Start Hearth at login and when it is used? This adds a login item."):
         try:
             service.install_agent()

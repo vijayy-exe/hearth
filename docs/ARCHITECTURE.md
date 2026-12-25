@@ -61,8 +61,8 @@ quiet minutes. With the launchd agent, macOS opens the socket and starts it on u
 reply drafts, `when.py` reads dates, and `reminders.py` keeps Hearth's own reminders. `tick` runs in the daemon.
 
 ## Paid models
-`providers/anthropic.py` uses the official SDK. OpenAI goes through `openai_compat.py`. The router reserves the highest
-possible price in the `spend` table in one locked step, then replaces it with the real price from the usage report.
+`providers/anthropic.py` uses the official SDK. OpenAI and Grok go through `openai_compat.py`, Gemini through `gemini.py`. The router reserves the highest
+possible price in the `spend` table in one locked step, then replaces it with the real price from the usage report, or with the bill itself where the vendor sends it, as xAI does.
 
 ## Speed rules
 Stream everything; pooled async httpx; keep one large local model warm; parallel context building;

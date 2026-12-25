@@ -30,7 +30,9 @@
 | Paid models never see private text | `hard_rule` | test_paid_never_sees_private_text_whatever_the_config_says |
 | Monthly limit holds, also with two processes | store/db.py `reserve` | test_a_call_that_could_pass_the_limit_is_refused_before_the_network, test_two_processes_cannot_both_take_the_last_of_the_limit |
 | An unknown bill counts in full, no second charge | router `run` | test_an_unknown_bill_counts_in_full, test_a_refused_request_costs_nothing_but_a_lost_one_does_and_is_not_retried |
-| Paid keys only from the Keychain, only to the vendor | providers/anthropic.py, `hard_rule` | test_claude_streams_with_our_key_and_a_ceiling, test_paid_only_goes_to_the_two_known_vendors |
+| Thinking that a vendor does not limit is set aside | `worst_cost`, providers/openai_compat.py | test_thinking_without_a_ceiling_is_set_aside_too, test_grok_reports_its_bill_and_thinks_only_when_that_is_set_aside |
+| The paid Gemini key is apart from the free one | `hard_rule`, providers/gemini.py | test_paid_only_goes_to_the_known_vendors, test_paid_gemini_has_a_ceiling_and_counts_thinking |
+| Paid keys only from the Keychain, only to the vendor | providers/anthropic.py, `hard_rule` | test_claude_streams_with_our_key_and_a_ceiling, test_paid_only_goes_to_the_known_vendors |
 | Mail and calendar only after a yes | assistant/desk.py `refresh` | test_nothing_is_read_before_a_person_connects |
 | The helper can only read | assistant/helper.js | test_helper_script_can_only_read |
 | Mail copy is private, apart, and follows encryption | assistant/desk.py | test_mail_is_kept_apart_private_and_only_while_connected, test_an_unencrypted_desk_never_sits_beside_an_encrypted_database |

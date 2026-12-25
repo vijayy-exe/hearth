@@ -44,7 +44,7 @@ def check_delegate(d: Delegate, tier: Tier, max_age: int, today: date | None = N
 
 def delegate_env() -> dict[str, str]:
     """No API keys and no paid cloud routing, so the tool can only use its own subscription login."""
-    paid = ("ANTHROPIC_", "CLAUDE_", "OPENAI_", "GOOGLE_", "GEMINI_", "AWS_", "AZURE_", "VERTEX")
+    paid = ("ANTHROPIC_", "CLAUDE_", "OPENAI_", "GOOGLE_", "GEMINI_", "XAI_", "AWS_", "AZURE_", "VERTEX")
     return {k: v for k, v in scrubbed_env().items() if not k.upper().startswith(paid)}
 
 

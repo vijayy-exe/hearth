@@ -12,6 +12,7 @@ from airouter import cli, cli_paid, config, evals, session
 from airouter.policy.engine import check, find_model, hard_rule, worst_cost
 from airouter.providers.anthropic import AnthropicProvider
 from airouter.providers.base import STOPPED, ProviderError
+from airouter.providers.gemini import GeminiProvider
 from airouter.providers.openai_compat import OpenAICompatProvider
 from airouter.router.router import decide, run
 from airouter.store.db import Store
@@ -19,6 +20,7 @@ from airouter.types import ModelEntry, Request, Tier, Usage
 
 TODAY = date.today().isoformat()
 OPENAI = "https://api.openai.com/v1"
+XAI = "https://api.grok.com/v1"
 go = CliRunner()
 
 
@@ -61,13 +63,14 @@ async def answer(req, allow, prov, store, **kw):
 def test_shipped_paid_models_are_off_priced_and_public_only():
     models, _ = config.load_allowlist(config.PROJECT_CONFIG)
     found = [m for m in models if m.paid]
-    assert {m.id.split("/")[0] for m in found} == {"anthropic", "openai"}
+    assert {m.id.split("/")[0] for m in found} == {"anthropic", "openai", "xai", "google"}
+    assert {m.vendor for m in found} == {"Anthropic", "OpenAI", "xAI", "Google"}
     for m in found:
         assert not m.enabled and m.tiers == [Tier.public] and not m.reviewed
         assert m.price_in > 0 and m.price_out > 0 and m.max_output > 0 and m.key_name and m.aliases
         assert hard_rule(m, Tier.public) is None
     names = [a for m in models for a in m.aliases]
-    assert len(names) == len(set(names)) and {"claude", "gpt"} <= set(names)
+    assert len(names) == len(set(names)) and {"claude", "gpt", "grok", "gemini"} <= set(names)
     assert config.load_policy(config.PROJECT_CONFIG)["paid"]["monthly_limit"] == 0
 
 
@@ -75,7 +78,14 @@ def test_paid_needs_a_limit_a_price_and_a_recent_price_check():
     assert check(paid(), Tier.public, 30) is None
     assert "ask paid on" in check(paid(enabled=False), Tier.public, 30)
     assert "limit" in check(paid(spend_limit=0), Tier.public, 30)
-    for bad in ({"price_in": 0}, {"price_out": 0}, {"price_out": float("nan")}, {"price_in": -1}, {"max_output": 0}):
+    for bad in (
+        {"price_in": 0},
+        {"price_out": 0},
+        {"price_out": float("nan")},
+        {"price_in": -1},
+        {"max_output": 0},
+        {"max_thinking": -1},
+    ):
         assert "price" in check(paid(**bad), Tier.public, 30), bad
     assert check(paid(price_in=float("inf")), Tier.public, 30)
     old = (date.today() - timedelta(days=31)).isoformat()
@@ -97,16 +107,26 @@ def test_a_provider_that_charges_must_be_marked_paid():
         {"provider": "openai_compat", "base_url": "https://eu.api.openai.com/v1"},
         {"provider": "openai_compat", "base_url": "https://API.OpenAI.com./v1"},
         {"provider": "openai_compat", "base_url": "https://api.anthropic.com/v1"},
+        {"provider": "openai_compat", "base_url": XAI},
+        {"provider": "openai_compat", "base_url": "https://api.x.ai/v1"},
+        {"provider": "gemini", "key_name": "GEMINI_PAID_API_KEY"},
     ):
         assert hard_rule(paid(paid=False, **kw), Tier.public), kw
 
 
-def test_paid_only_goes_to_the_two_known_vendors():
-    assert hard_rule(paid(provider="openai_compat", base_url=OPENAI), Tier.public) is None
+def test_paid_only_goes_to_the_known_vendors():
+    for url in (OPENAI, XAI):
+        assert hard_rule(paid(provider="openai_compat", base_url=url), Tier.public) is None
+    google = paid(provider="gemini", key_name="GEMINI_PAID_API_KEY")
+    assert hard_rule(google, Tier.public) is None and hard_rule(google, Tier.private)
     for url in ("https://evil.example/v1", "https://api.openai.com.evil.example/v1", "http://api.openai.com/v1", ""):
         assert hard_rule(paid(provider="openai_compat", base_url=url), Tier.public), url
     assert hard_rule(paid(base_url="https://evil.example"), Tier.public)
-    assert hard_rule(paid(provider="gemini"), Tier.public)
+    for name in ("", "GEMINI_API_KEY"):  # the free entry's key must never be one that charges, nor the other way round
+        assert "own key" in hard_rule(paid(provider="gemini", key_name=name), Tier.public)
+    assert hard_rule(
+        paid(provider="gemini", key_name="GEMINI_PAID_API_KEY", base_url="https://evil.example"), Tier.public
+    )
 
 
 def test_paid_is_never_chosen_for_you():
@@ -151,6 +171,20 @@ def test_worst_cost_covers_every_byte_and_the_longest_answer():
     assert worst_cost(m, ask(prompt="")) >= 1000 * 20 / 1e6
     more = worst_cost(m, ask(prompt="é" * 10_000)) - worst_cost(m, ask(prompt=""))
     assert more >= 20_000 * 4 / 1e6  # two bytes each, and a token is never less than a byte
+
+
+def test_thinking_without_a_ceiling_is_set_aside_too():
+    assert worst_cost(paid(max_thinking=9000), ask()) - worst_cost(paid(), ask()) == pytest.approx(9000 * 20 / 1e6)
+    shipped = {m.id: m for m in config.load_allowlist(config.PROJECT_CONFIG)[0]}
+    grok = shipped["xai/grok-4.7"]  # xAI counts no thinking in its ceiling, so only the context size limits it
+    assert grok.max_output + grok.max_thinking >= 500_000
+    assert shipped["xai/grok-4.3"].max_thinking == 0
+
+
+async def test_the_vendors_own_bill_is_used_when_it_sends_one():
+    store = Store()
+    await answer(ask(), [paid()], Fake("hi", Usage(tokens_in=100, tokens_out=50, usd=0.25)), store)
+    assert store.spent() == pytest.approx(0.25)
 
 
 async def test_real_use_replaces_the_reserved_amount():
@@ -348,6 +382,64 @@ async def test_openai_gets_a_ceiling_and_keeps_nothing(server, key):
     assert not e.value.charged
 
 
+async def test_grok_reports_its_bill_and_thinks_only_when_that_is_set_aside(server, key, monkeypatch):
+    monkeypatch.setattr("airouter.providers.openai_compat.XAI", server.url)
+    done = {"choices": [{"delta": {"content": "ok"}, "finish_reason": "stop"}]}
+    bill = {"prompt_tokens": 32, "completion_tokens": 9, "completion_tokens_details": {"reasoning_tokens": 94}}
+
+    async def one(entry, **kw):
+        lines = [f"data: {json.dumps(x)}\n\n" for x in (done, {"choices": [], "usage": bill})]
+        server.reply = (200, {}, [*lines, "data: [DONE]\n\n"], 0)
+        _, u = await collect(OpenAICompatProvider(), entry, ask(**kw))
+        return u, server.seen[-1][2]
+
+    m = paid(id="xai/grok", provider="openai_compat", base_url=server.url, key_name="XAI_API_KEY")
+    u, body = await one(m, think=True)
+    assert u.tokens_out == 103 and u.usd is None  # xAI leaves thinking out of completion_tokens
+    assert body["reasoning_effort"] == "none" and body["max_completion_tokens"] == 1000 and "store" not in body
+    bill["cost_in_usd_ticks"] = 25_760_000
+    u, body = await one(m.model_copy(update={"max_thinking": 9000}))
+    assert u.usd == pytest.approx(0.002576) and body["reasoning_effort"] == "medium"
+    for wrong in (0, -5, "12", True, None):
+        bill["cost_in_usd_ticks"] = wrong
+        assert (await one(m))[0].usd is None
+
+    for code, charged in ((401, False), (403, True), (500, True)):  # a request xAI objects to can still be billed
+        server.reply = (code, {}, ["{}"], 0)
+        with pytest.raises(ProviderError) as e:
+            await collect(OpenAICompatProvider(), m, ask())
+        assert e.value.charged is charged
+
+
+async def test_paid_gemini_has_a_ceiling_and_counts_thinking(server, monkeypatch):
+    monkeypatch.setattr("airouter.providers.gemini.GOOGLE", server.url)
+    part = {"candidates": [{"content": {"parts": [{"text": "yo"}]}, "finishReason": "STOP"}]}
+    part["usageMetadata"] = {"promptTokenCount": 4, "candidatesTokenCount": 1, "thoughtsTokenCount": 30}
+    server.reply = (200, {}, [f"data: {json.dumps(part)}\n\n"], 0)
+    m = paid(id="google/g", provider="gemini", key_name="GEMINI_PAID_API_KEY")
+    configured = GeminiProvider("http://127.0.0.1:9")  # providers.toml cannot send a paid key somewhere else
+    text, u = await collect(configured, m, ask())
+    assert (text, u.tokens_in, u.tokens_out) == ("yo", 4, 31)
+    limits = server.seen[0][2]["generationConfig"]
+    assert limits == {"maxOutputTokens": 1000, "thinkingConfig": {"thinkingLevel": "MEDIUM"}}
+    server.reply = (400, {}, ["{}"], 0)
+    with pytest.raises(ProviderError) as e:
+        await collect(configured, m, ask())
+    assert not e.value.charged
+
+
+def test_turning_on_grok_says_what_each_question_sets_aside(conf, monkeypatch, isolated):
+    isolated |= {"XAI_API_KEY": "x", "GEMINI_PAID_API_KEY": "x"}
+    shown = []
+    monkeypatch.setattr(cli_paid, "confirm", lambda text: shown.append(text) or True)
+    assert go.invoke(cli.app, ["paid", "limit", "5"]).exit_code == 0
+    assert go.invoke(cli.app, ["paid", "on", "grok"]).exit_code == 0
+    assert "sets aside at least $3.00" in shown[-1] and "30 days" in shown[-1]
+    assert go.invoke(cli.app, ["paid", "on", "gemini"]).exit_code == 0
+    assert "billing on" in shown[-1] and "sets aside" not in shown[-1]
+    assert ids_on(conf) == {"xai/grok-4.7", "google/gemini-4-carbon"}
+
+
 # The command
 
 
@@ -376,6 +468,7 @@ def test_turning_on_needs_a_key_a_limit_and_a_person(conf, monkeypatch, isolated
     assert go.invoke(cli.app, ["paid", "limit", "5"]).exit_code == 0
     r = go.invoke(cli.app, ["paid", "on", "claude"])
     assert r.exit_code == 0 and ids_on(conf) == {"anthropic/claude-opus-5-6"}
+    assert "\n\n" not in shown[-1]
     assert "$4" in shown[-1] and "$20" in shown[-1] and "$5.00" in shown[-1]
     assert go.invoke(cli.app, ["paid", "off", "claude"]).exit_code == 0 and not ids_on(conf)
 
