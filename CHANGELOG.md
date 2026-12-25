@@ -2,6 +2,11 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.4.2, 2026-12-26
+
+Fixed
+- The browser tab kept showing the old logo after an update
+
 ## 1.4.1, 2026-12-26
 
 Changed

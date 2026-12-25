@@ -151,6 +151,22 @@ async def test_headers_and_no_inline_code(site):
     assert "set-cookie" not in r.headers
 
 
+async def test_a_new_version_is_never_hidden_by_the_browser_cache(site):
+    for path in PAGES:
+        text = (await site.get(path)).text
+        files = re.findall(r'(?:src|href)="(/static/[^"]+)"', text)
+        assert "<head>" not in text or any("icon.svg" in f for f in files), path
+        assert [f for f in files if f"?v={site.hub.code}" not in f] == [], path
+
+
+def test_the_version_covers_every_file_a_page_loads(monkeypatch, tmp_path):
+    monkeypatch.setattr(daemon, "__file__", str(tmp_path / "daemon.py"))
+    for name in ("app.css", "app.js", "icon.svg"):
+        before = daemon.code_id()
+        (tmp_path / name).write_text("new")
+        assert daemon.code_id() != before, name
+
+
 async def test_body_size_is_capped(site):
     h = {**site.good, "content-length": str(guard.MAX_BODY + 1)}
     assert (await site.client.post("/settings", content=b"x", headers=h)).status_code == 413

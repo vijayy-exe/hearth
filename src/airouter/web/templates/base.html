@@ -7,10 +7,10 @@
 <meta name="csrf" content="{{ csrf }}">
 <meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"selfRequestsOnly":true,"historyCacheSize":0,"refreshOnHistoryMiss":true,"allowScriptTags":false}'>
 <title>{{ page|capitalize }} · Hearth</title>
-<link rel="icon" href="/static/icon.svg">
+<link rel="icon" href="/static/icon.svg?v={{ v }}">
 <link rel="stylesheet" href="/static/app.css?v={{ v }}">
 <script src="/static/theme.js?v={{ v }}"></script>
-<script src="/static/vendor/htmx.min.js" defer></script>
+<script src="/static/vendor/htmx.min.js?v={{ v }}" defer></script>
 <script src="/static/app.js?v={{ v }}" defer></script>
 </head>
 <body>

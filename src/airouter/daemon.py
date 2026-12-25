@@ -46,7 +46,7 @@ def socket_path() -> Path:
 def code_id() -> str:
     """Changes when Hearth's code or its config folder does, so an old daemon is never used by newer code."""
     h = hashlib.sha256(str(find_config_dir()).encode())
-    for p in sorted(q for q in Path(__file__).parent.rglob("*") if q.suffix in (".py", ".html", ".css", ".js")):
+    for p in sorted(q for q in Path(__file__).parent.rglob("*") if q.suffix in (".py", ".html", ".css", ".js", ".svg")):
         st = p.stat()
         h.update(f"{p}{st.st_mtime_ns}{st.st_size}".encode())
     return h.hexdigest()[:16]
