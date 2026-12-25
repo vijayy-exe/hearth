@@ -53,8 +53,9 @@ key_name = "GROQ_API_KEY"
 tiers = ["public"]
 capabilities = ["chat", "code", "reasoning"]
 quality = 4
-enabled = false
-reviewed = ""
+daily_limit = 100                     # from https://console.groq.com/docs/rate-limits, 2026-12-25
+enabled = true                        # account holder confirmed no payment method, 2026-12-25
+reviewed = "2026-12-25"
 
 [[model]]
 id = "openrouter/nvidia/nemotron-3.5-lightning:free"   # https://openrouter.ai/api/v1/models

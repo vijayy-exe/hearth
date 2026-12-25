@@ -6,13 +6,13 @@ Stack: Python 3.12, uv, Typer, httpx async, Pydantic, SQLite WAL, pytest, ruff, 
 - [x] Local models verified with Ollama and enabled
 - [x] Token counts, daily quota, rate limit headers, latency aware ranking
 - [x] File guard with blocked paths, symlink resolution and size cap
-- [x] Allowlist entries for Gemini, Groq, OpenRouter and Cloudflare, all disabled
+- [x] Allowlist entries for Groq (enabled), Gemini, OpenRouter and Cloudflare (disabled)
 - [x] `ask logs`, `ask audit --verify`
 - [x] Tests against a local HTTP server, and a live Ollama test
 - [x] Battery and thermal check for background jobs
 - [x] ruff and mypy clean, `uv.lock` present
 
-Left for you, because they need your accounts: confirm free limits in vendor consoles and create API keys.
+Left for the account holder: keys and free limits for Gemini, OpenRouter and Cloudflare, if wanted.
 
 ## Phase 2: done, with changes
 - [x] Queue and `ask --bg`, by a worker process instead of a daemon

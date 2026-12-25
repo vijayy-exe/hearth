@@ -36,8 +36,9 @@ Also: `models`, `review`, `status`, `logs`, `audit --verify`, `eval`, `note`, `c
   user account.
 
 ## Turn on free cloud models (optional)
-All four cloud entries are off. The IDs were seen on public vendor pages on 2026-12-25. No cloud call has been made
-with a real key, so these adapters are tested only against a local fake server.
+Groq is on, with a limit of 100 requests a day. It was tested with a real key on 2026-12-25. Its review expires after
+30 days: check that billing is still off, then update `reviewed` by hand. Gemini, OpenRouter and Cloudflare are off.
+The Gemini adapter is tested only against a local fake server. To turn one on:
 1. In the vendor console, check that billing is off and read the free limits.
 2. `uv run ask set-key GROQ_API_KEY` stores the key in the macOS Keychain.
 3. In `config/allowlist.toml` set `enabled = true`, `reviewed` and `daily_limit` for that model.

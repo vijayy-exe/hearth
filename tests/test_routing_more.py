@@ -63,7 +63,7 @@ async def test_refusal_happens_before_any_provider_call():
 
 def test_shipped_config_is_safe():
     allow, _ = config.load_allowlist(config.PROJECT_CONFIG)
-    assert all(not e.enabled for e in allow if not e.local)
+    assert all(e.daily_limit > 0 for e in allow if e.enabled and not e.local)
     assert all(e.tiers == [Tier.public] for e in allow if not e.local)
     assert config.load_policy(config.PROJECT_CONFIG)["default_tier"] == "private"
 
