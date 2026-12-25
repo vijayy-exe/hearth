@@ -1,7 +1,7 @@
 <!-- github -->
 <div align="center">
 
-<img src="src/airouter/web/static/icon.svg" alt="Hearth logo: the letter H drawn as a fireplace" width="132">
+<img src="src/airouter/web/static/icon.svg" alt="Hearth logo: an H whose bar is a glowing ember" width="112">
 
 <h1>Hearth</h1>
 

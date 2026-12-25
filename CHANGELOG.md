@@ -2,6 +2,11 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.4.1, 2026-12-26
+
+Changed
+- A new logo: an H whose bar is a glowing ember. In the dashboard it follows the light or dark theme
+
 ## 1.4.0, 2026-12-25
 
 Added

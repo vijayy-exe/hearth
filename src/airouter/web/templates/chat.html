@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import mark %}
 {% macro tools(id, model, rating) %}
 <div class="tools" data-id="{{ id }}">
   <span class="by">{{ model|name }}</span>
@@ -25,7 +26,7 @@
       <article class="you"><p>{{ t.q.prompt }}</p>{% if t.q.context %}<p class="dim">with {{ "{:,}".format(t.q.context|length) }} characters of attached text</p>{% endif %}</article>
       <article class="reply"><div class="body">{{ t.answer|markdown }}</div>{{ tools(t.id, t.model, t.rating) }}</article>
       {% else %}
-      <div class="empty" id="empty"><img src="/static/icon.svg" alt="" width="44" height="44"><h1>What can I help with?</h1><p>Private questions stay on this Mac.</p></div>
+      <div class="empty" id="empty">{{ mark() }}<h1>What can I help with?</h1><p>Private questions stay on this Mac.</p></div>
       {% endfor %}
     </div>
     <form id="ask" autocomplete="off">

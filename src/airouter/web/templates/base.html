@@ -1,4 +1,4 @@
-{% from "_icons.html" import icon %}
+{% from "_icons.html" import icon, mark %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -16,7 +16,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <nav aria-label="Pages">
-  <a class="brand" href="/today"><img src="/static/icon.svg" alt="" width="26" height="26"> Hearth</a>
+  <a class="brand" href="/today">{{ mark() }}Hearth</a>
   <button type="button" class="find" id="find">Find or do <kbd>⌘K</kbd></button>
   {% for label, ids in groups %}
   <div class="group" role="group" aria-label="{{ label }}"><span>{{ label }}</span>
