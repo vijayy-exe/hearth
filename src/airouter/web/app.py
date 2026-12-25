@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field, ValidationError
 from .. import checks, feedback, jobs, projects, secrets, talk
 from ..assistant import desk, reminders, sample, think, write
 from ..cli_assistant import WHAT, switch
-from ..config import DOCS_DIR, find_config_dir, set_fields, set_policy
+from ..config import DOCS_DIR, PROJECT_CONFIG, command, find_config_dir, paid_catalogue, set_fields, set_policy
 from ..fileguard import BLOCKED, MAX_BYTES, _is_blocked
 from ..providers.base import ProviderError
 from ..rag import CITE, Index, as_context
@@ -542,7 +542,17 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 have = await s.ollama.installed()
             except ProviderError:
                 have = None
-            return page("models", s, rows=[data.model_row(s, m, have) for m in s.allow], ollama=have is not None)
+            rows = [data.model_row(s, m, have) for m in s.allow if not m.paid]
+            paid = [
+                {**data.model_row(s, m, have), "key": bool(secrets.get_secret(m.key_name))} for m in paid_catalogue()
+            ]
+            limit, spent = s.policy["paid"]["monthly_limit"], s.store.spent()
+            return page(
+                "models", s, rows=rows, free=[r for r in rows if not r["m"].local], paid=paid, limit=limit, spent=spent,
+                meter=Markup(render.meter(spent / limit, f"{spent / limit:.0%} of the monthly limit used")) if limit else "",
+                command=command(), path=find_config_dir() / "allowlist.toml", shipped=find_config_dir() == PROJECT_CONFIG,
+                ollama=have is not None,
+            )  # fmt: skip
 
     @app.post("/models/{action}")
     async def change_model(action: str, request: Request):
@@ -557,6 +567,8 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 set_fields(path, {mid}, {"enabled": False})
                 s.store.audit(f"disabled {mid}")
                 said = f"{mid} is off. To turn it on again, set enabled = true in {path}"
+                if m.paid:
+                    said = f"{mid} is off. To turn it on again: {command()} paid on {m.aliases[0]}"
             elif action == "reviewed":
                 fields = {"reviewed": stamp} if m.local or m.paid else {"reviewed": stamp, "billing_confirmed": stamp}
                 set_fields(path, {mid}, fields)

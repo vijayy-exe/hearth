@@ -67,8 +67,9 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("click", async (e) => {
   if (!e.target.matches("[data-copy]")) return;
-  await navigator.clipboard.writeText($(".draft-text", e.target.closest(".draft")).value);
-  flash("Copied");
+  const text = e.target.dataset.copy;
+  await navigator.clipboard.writeText(text || $(".draft-text", e.target.closest(".draft")).value);
+  flash(text ? "Copied. Paste it in the Terminal app." : "Copied");
 });
 
 // Find or do

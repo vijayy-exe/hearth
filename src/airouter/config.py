@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import shlex
 import tomllib
 from collections.abc import Callable
 from datetime import date
@@ -15,6 +16,11 @@ CHECKOUT = (_CHECKOUT / "config" / "allowlist.toml").exists()  # False once inst
 ROOT = _CHECKOUT if CHECKOUT else Path(__file__).parent / "_files"
 PROJECT_CONFIG = ROOT / "config"
 DOCS_DIR = ROOT / "docs"
+
+
+def command() -> str:
+    """How to start `ask` in a terminal, also from a folder that was never installed."""
+    return f"uv run --directory {shlex.quote(str(ROOT))} ask" if CHECKOUT else "ask"
 
 
 def user_config() -> Path:

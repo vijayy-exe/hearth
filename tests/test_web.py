@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import time
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -367,6 +368,30 @@ async def test_model_changes_are_written_and_checked(site, conf, ollama):
     ]
     assert len(changed) == 1 and changed[0].startswith("enabled = false")
     assert "disabled " + mid in (await site.get("/audit")).text
+
+
+async def test_models_page_offers_claude_and_openai_even_with_older_settings(site, conf, isolated):
+    p = conf / "allowlist.toml"
+    parts = re.split(r"(?m)^(?=\[\[model\]\])", p.read_text())
+    p.write_text("".join(x for x in parts if "paid = true" not in x))
+    text = (await site.get("/models")).text
+    assert "Claude and OpenAI" in text and "No monthly limit is set" in text and "no key" in text
+    for m in config.paid_catalogue():
+        assert m.name in text and f"paid on {m.aliases[0]}" in text and f"${m.price_in:g}" in text
+    assert "openai_compat" not in text and "$0.10" in text and "$0.125" in text
+    assert "<form" not in text.split("Claude and OpenAI")[1].split("</section>")[0]  # nothing here can turn one on
+
+    isolated["ANTHROPIC_API_KEY"] = "sk-very-private"
+    config.set_policy(conf / "policy.toml", {"paid.monthly_limit": 5.0})
+    config.add_shipped(p, "anthropic/claude-opus-5-6")
+    config.set_fields(p, {"anthropic/claude-opus-5-6"}, {"enabled": True, "reviewed": date.today().isoformat()})
+    s = Session()
+    s.store.reserve("anthropic/claude-opus-5-6", 1.25, 5)
+    text = (await site.get("/models")).text
+    assert "$1.25 of $5.00 used this month" in text and "key saved" in text and "sk-very-private" not in text
+    assert "paid on claude" not in text and "paid on gpt" in text
+    r = await site.post("/models/disable", {"id": "anthropic/claude-opus-5-6"})
+    assert "paid on claude" in r.headers["hx-trigger"]
 
 
 async def test_verify_is_only_for_enabled_public_models(site, monkeypatch):

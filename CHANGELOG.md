@@ -2,6 +2,12 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.2.1, 2026-12-25
+
+Added
+- Claude and OpenAI on the Models page, with prices, key, spending and a command to turn each one on. Before, they
+  showed only after the first one was turned on in a terminal
+
 ## 1.2.0, 2026-12-25
 
 Added

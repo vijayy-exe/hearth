@@ -51,6 +51,8 @@ table { border-collapse: collapse; } caption { text-align: left; color: var(--di
 td, th { text-align: left; padding: 5px 14px 5px 0; vertical-align: top; font-weight: 400; } tr > th:not([scope]) { color: var(--dim); font-size: 13px; }
 th[scope] { font-weight: 550; } .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .list { width: 100%; } .list td, .list th { border-bottom: 1px solid var(--line); padding-block: 8px; } .scroll { overflow-x: auto; } .wrap { overflow-wrap: anywhere; }
+.scroll + p { margin-top: 14px; } .list td.acts { text-align: right; padding-right: 0; }
+.spend { font-variant-numeric: tabular-nums; } .spend .meter { max-width: 320px; }
 .acts { white-space: nowrap; font-size: 0; } .acts form { display: inline-block; margin-left: 6px; } .acts form:first-child { margin-left: 0; } .list th:not([scope]) { white-space: nowrap; } .card > .list tr:last-child > * { border-bottom: 0; } .acts button { padding: 3px 9px; font-size: 13px; }
 td.state.ok { white-space: nowrap; } .state.ok { color: var(--good); } .state.fix { color: var(--bad); } .state.info { color: var(--dim); }
 .chart { display: block; width: 100%; height: auto; aspect-ratio: 720 / 200; } .chart .grid { stroke: var(--line); } .chart .axis { stroke: var(--axis); } .chart .tick { fill: var(--dim); font-size: 10px; font-variant-numeric: tabular-nums; }

@@ -210,7 +210,7 @@ ask paid limit 5                    # US dollars a month for all of them togethe
 ask paid off claude
 ```
 
-In the browser, choose the public tier and pick the model in the Model menu. A paid model is never chosen for you, never
+The Models page shows the same, with a button that copies the command. In Chat, choose the public tier and pick the model in the Model menu. A paid model is never chosen for you, never
 used as a backup and never sees private text. Before each question Hearth sets aside the most it could cost and refuses
 if that does not fit in the limit. It counts on this Mac only, so also set a limit in the vendor's console. Prices were
 read from [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) and
