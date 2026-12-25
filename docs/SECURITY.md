@@ -1,5 +1,12 @@
 # Security rules and proofs
 
+## Report a problem
+Open an [issue](https://github.com/vijayy-exe/hearth/issues) that says only that you found a security problem and which
+part it is in. Leave out the details and any key, mail or private text, since issues are public. You will be asked for the
+rest in private. One person maintains Hearth, so there is no promised answer time. Only the newest version gets fixes.
+
+## Rules
+
 | Rule | Where enforced | Test |
 |---|---|---|
 | Allowlist checked before network | policy/engine.py `check` | test_refusal_happens_before_any_provider_call |

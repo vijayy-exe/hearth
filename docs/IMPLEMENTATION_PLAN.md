@@ -6,7 +6,7 @@ Stack: Python 3.12, uv, Typer, httpx async, Pydantic, SQLite WAL, pytest, ruff, 
 - [x] Local models verified with Ollama and enabled
 - [x] Token counts, daily quota, rate limit headers, latency aware ranking
 - [x] File guard with blocked paths, symlink resolution and size cap
-- [x] Allowlist entries for Groq (enabled), Gemini, OpenRouter and Cloudflare (disabled)
+- [x] Allowlist entries for Groq, Gemini, OpenRouter and Cloudflare, all off as shipped
 - [x] `ask logs`, `ask audit --verify`
 - [x] Tests against a local HTTP server, and a live Ollama test
 - [x] Battery and thermal check for background jobs

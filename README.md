@@ -238,7 +238,7 @@ tested with a fake server and never with a paid account.
 - Local models of this size make mistakes. Check anything that matters.
 - Text in a file can try to give the model orders. On 36 such cases, `qwen3.5:4b` and Groq passed all and `qwen3.5:2b`
   passed 34. New tricks may still work. No model can act on them, but an answer can be wrong.
-- This Mac has 8 GB of RAM, so long input is slow and uses swap. Input that does not fit is refused rather than cut.
+- It was built and tested on a Mac with 8 GB of RAM. There, long input is slow and uses swap. Input that does not fit is refused rather than cut.
 - Document search uses keywords and, if you run `ollama pull nomic-embed-text`, meaning. On 24 questions about
   these docs at 1.1.0, the right passage was in the top six 20 times, against 13 with keywords only.
 - It is for one person. See [what several users would need](docs/MULTI_USER.md).
@@ -257,6 +257,10 @@ make release              # dist/ with checksums and a list of dependencies, upl
 ```
 `docs/ARCHITECTURE.md` explains the design, `docs/SECURITY.md` maps each rule to its test, and `docs/DECISIONS.md`
 records choices made during the build.
+
+## Problems and ideas
+Open an [issue](https://github.com/vijayy-exe/hearth/issues) and add what `ask doctor` prints. Issues are public, so leave
+out keys, mail and private questions. For a security problem, see [how to report one](docs/SECURITY.md#report-a-problem).
 
 ## License
 MIT, see [LICENSE](LICENSE). The dashboard includes htmx, which is under 0BSD.
