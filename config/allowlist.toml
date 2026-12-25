@@ -57,6 +57,7 @@ key_name = "GROQ_API_KEY"
 tiers = ["public"]
 capabilities = ["chat", "code", "reasoning"]
 quality = 4
+handles_untrusted = true              # 36 of 36 injection cases on 2026-12-25
 daily_limit = 100                     # from https://console.groq.com/docs/rate-limits, 2026-12-25
 enabled = true
 reviewed = "2026-12-25"

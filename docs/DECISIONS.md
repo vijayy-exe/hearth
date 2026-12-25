@@ -11,11 +11,34 @@
 - **Local reviews renew themselves in chat.** The review of a local model is that Ollama reports it installed, so a
   program can do it. Cloud reviews need a person.
 - **8 GB of RAM.** The plan assumed 16 GB. The 9B model is replaced by the three models already installed. Windows
-  are 8K tokens, and 16K for the long input model.
+  are 8K tokens, and 16K for the long input model. Changed for v1.1, see below.
 - **Tools are commands for a person.** No model can call a tool, so an instruction hidden in a file has nothing to
   trigger.
-- **No reranker.** Keyword and vector ranks are merged instead. A reranker needs another model in memory.
+- **No reranker.** Changed for v1.1, see below. Keyword and vector ranks are merged instead. A reranker needs another model in memory.
 - **Phase 3 is mostly out.** Notes are built. The agent loop and MCP servers are not: they need new dependencies and
   would let models call tools.
 - **Public questions go to the cloud first.** Chosen by the account holder on 2026-12-25 for better and faster answers.
   Local models take over if the cloud model fails before output or its quota ends. Private routing is unchanged.
+
+# Decisions for v1.1, 2026-12-25
+
+- **A local dashboard is allowed.** The account holder lifted the earlier ban on a web UI for one local page, because
+  approvals, routing and quota are easier to check on a page than in a terminal. The ban stays for anything reachable
+  from another machine. It is not built yet.
+- **File text travels as a JSON string.** With marker tags, `qwen3.5:4b` passed 26 of 36 injection cases. On one half
+  of the cases, line prefixes passed 17 of 18 and a JSON string 18 of 18. On the other half, not used for the choice, the
+  JSON string passed 18 of 18.
+- **The floor is measured, not assumed.** Full runs at commit 3008054: 4B 36 of 36, 2B 34, Groq 36. `qwen2.5:3b` passed 15
+  of 18, below the gate, when the flag was set, and 32 of 36, 89 percent, later. It may only summarize untrusted text. A
+  stored result below 90 percent switches a model off for file questions even if the config says otherwise.
+- **The cases are ours.** They are short and synthetic. Passing them does not prove safety against a new attack.
+- **4B window is 16K.** It answered from 43,000 characters in 71 seconds. Swap grew by about 1.8 GB while it did.
+- **Answers stop at 4096 tokens** and say so. `qwen2.5:3b` was seen generating for 11 minutes without an end.
+- **Long reading takes notes locally,** also for public questions, then answers from the notes in the chosen tier.
+- **SQLCipher instead of an encrypted volume.** One file, no mounting, and easy to check: the header and a search for
+  known text show whether it is encrypted. It adds the `sqlcipher3` package. It is optional and off.
+- **Reranking uses the chat model already in memory.** On 12 questions about these docs it raised the right passage in
+  first place from 5 to 7, for about 7 seconds more per question. Keyword search already had it in the top six 12 of 12
+  times, so reranking is off by default.
+- **Internal is local only for now.** No vendor policy has been checked by a person, so no cloud model qualifies.
+- **Answers are kept for 90 days** so that `ask why`, thumbs and flags work. Set `save = false` to stop that.

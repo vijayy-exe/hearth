@@ -5,7 +5,7 @@ or more commits, a report, then stop until told to go on.
 
 Facts that change the brief: this Mac has 8 GB of RAM, not 16 GB, and the repository is `~/Documents/ai-router`.
 
-## Phase A: quality and safety
+## Phase A: quality and safety. Built 2026-12-25, except choosing an embedding model, which needs a download
 Order: safety first, then measurement, then the parts that use the measurements.
 1. Long input: private analysis up to 45,000 characters, plain refusal above it, `--long` reads in pieces
 2. Injection: delimiters, capability floor, corpus of 30 or more cases with a gate

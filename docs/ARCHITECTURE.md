@@ -29,7 +29,13 @@ macOS Keychain: API keys
 ```
 
 ## Local models (verify with `ollama list` before enabling)
-`qwen3.5:4b` by default, `qwen3.5:2b` next, `qwen2.5:3b` for long input. Windows are 8K, 8K and 16K tokens.
+`qwen3.5:4b` by default with a 16K window, `qwen3.5:2b` next with 8K, `qwen2.5:3b` last with 16K and only for questions
+without file text, or plain summaries.
+
+## How a model is ranked
+Score = quality from the allowlist, plus evals (from -1.5 to 0.5, needs three cases for that task), plus thumbs (between
+-1 and 1), minus slowness (up to 1.5), minus used quota (up to 2). `ask why` prints every part. Rules come first: a high
+score never beats a privacy, billing or injection rule.
 
 ## Routing policy
 - Private, simple, offline: local model only. No cloud fallback.
