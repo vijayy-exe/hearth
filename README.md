@@ -1,21 +1,93 @@
-# Hearth
+<!-- github -->
+<div align="center">
 
-A private AI assistant for one Mac. It answers with models that run on the Mac, and can use free cloud models for
-questions you mark public. It never uses a paid model. Use it in a browser page or as `ask` in a terminal.
+<img src="src/airouter/web/static/icon.svg" alt="Hearth logo: the letter H drawn as a fireplace" width="132">
 
-## Quick start, about 10 minutes plus downloads
-You need a Mac with Apple silicon, 8 GB of memory or more, and 8 GB of free disk.
+<h1>Hearth</h1>
 
-1. Install [Ollama](https://ollama.com) and [uv](https://docs.astral.sh/uv/), and open Ollama once.
-2. In this folder, install Hearth: `uv tool install .`
-3. Run `ask init`. It checks the Mac, offers to download the models, and asks before each step.
-4. Run `ask dashboard`, or `ask "explain WAL mode"`.
+<h3>Your own AI, kept at home.</h3>
+
+<p>A private AI assistant for one Mac. It answers with models that run on the Mac,<br>
+shows why it chose each one, and never uses a paid model.</p>
+
+<p>
+<a href="https://github.com/vijayy-exe/hearth/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/vijayy-exe/hearth/actions/workflows/ci.yml/badge.svg"></a>
+<img alt="macOS on Apple silicon" src="https://img.shields.io/badge/macOS-Apple%20silicon-2b2b2b?logo=apple">
+<img alt="Python 3.12 or newer" src="https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white">
+<a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-f4602a"></a>
+</p>
+
+<p>
+<a href="#quick-start">Quick start</a> ·
+<a href="#how-it-picks-a-model">How it works</a> ·
+<a href="#use-it-from-a-terminal">Terminal</a> ·
+<a href="docs/PRIVACY.md">Privacy</a> ·
+<a href="docs/TROUBLESHOOTING.md">Help</a>
+</p>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/chat-dark.png"><img alt="The Hearth chat page, with a panel that explains why the model was chosen" src=".github/images/chat-light.png" width="100%"></picture>
+
+</div>
+<!-- /github -->
+
+## Why Hearth
+
+| Hearth is | In practice |
+|---|---|
+| 🏠 **Private by default** | Private questions are answered on this Mac only, also when a model fails. |
+| 🪙 **Zero spend** | Only models on a reviewed list can be called. Free cloud models are optional and ship switched off. |
+| 🔍 **Shows its reasons** | Every answer can tell you which model gave it, and why, factor by factor. |
+| ✋ **Asks before it acts** | File changes and commands wait for your approval of the exact text. |
+| 📏 **Measures itself** | Built in tests, thumbs and flags show which model does what well, and move the ranking. |
+| 🧰 **Page and terminal** | One dashboard, one `ask` command, the same history and settings. |
+
+<!-- github -->
+<table>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/compare-dark.png"><img alt="Two local models answering the same question side by side" src=".github/images/compare-light.png" width="100%"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/overview-dark.png"><img alt="The overview page with requests, tokens and answer times" src=".github/images/overview-light.png" width="100%"></picture></td>
+</tr>
+<tr>
+<td align="center"><b>Compare</b> two models on one question</td>
+<td align="center"><b>Overview</b> of use, limits and speed</td>
+</tr>
+</table>
+<!-- /github -->
+
+## Quick start
+About 10 minutes plus downloads. You need a Mac with Apple silicon, 8 GB of memory or more, and 8 GB of free disk.
+Install [Ollama](https://ollama.com) and [uv](https://docs.astral.sh/uv/) first, and open Ollama once. Then:
+
+```bash
+git clone https://github.com/vijayy-exe/hearth.git
+cd hearth
+uv tool install .
+ask init          # checks the Mac, offers the models, asks before each step
+ask dashboard     # or: ask "what is a hash table"
+```
 
 If something is wrong, `ask doctor` says how to fix it. Without installing, double click `Hearth.command`, or put
 `uv run` before each command below.
 
-More: [how routing works](docs/HOW_ROUTING_WORKS.md), [privacy](docs/PRIVACY.md),
-[troubleshooting](docs/TROUBLESHOOTING.md), [changes](CHANGELOG.md).
+## How it picks a model
+Each question has a tier that says where its text may go. Rules remove models first, then a score orders the rest.
+
+<!-- github -->
+```mermaid
+flowchart LR
+    Q([Your question]) --> T{Tier}
+    T -->|private, the default| L[Models on this Mac]
+    T -->|public| C[Free cloud models you turned on]
+    C -. if they fail .-> L
+    L --> A([Answer, with its reasons])
+    C --> A
+    style Q fill:#ff9a3d,stroke:#c92a4b,color:#1a1a1a
+    style A fill:#ff9a3d,stroke:#c92a4b,color:#1a1a1a
+```
+<!-- /github -->
+
+There is no arrow from private to the cloud. A question never changes tier by itself, and nothing falls back once an
+answer has started. The full rules are in [how routing works](docs/HOW_ROUTING_WORKS.md).
 
 ## Use it in a browser
 `ask dashboard` opens a local page for chat, approvals, usage, models, search, jobs and settings. It is served
@@ -23,10 +95,10 @@ from this Mac only. Press `?` there for shortcuts.
 
 ## Use it from a terminal
 ```bash
-ask "explain WAL mode"              # private, answered on this Mac
+ask "what is a hash table"          # private, answered on this Mac
 ask "what does this say" -f notes.md
 cat err.log | ask "what failed?"
-ask "explain WAL mode" --why        # routing decision only, calls nothing
+ask "what is a hash table" --why        # routing decision only, calls nothing
 ask --bg "long question"            # queue it, then: ask jobs
 ask index ~/notes                   # then: ask docs "question" --in ~/notes
 ask run ls -la                      # sandboxed command, asks first
@@ -34,7 +106,9 @@ ask apply change.diff               # apply a patch, asks first
 ask doctor                          # what works and what does not
 ```
 
-## Every day
+### More commands
+<!-- github --><details><summary><b>Every day: history, compare, projects, jobs, backups</b></summary><!-- /github -->
+
 ```bash
 ask history giraffe                 # search past questions, a number shows one in full
 ask history 12 --save chat.md       # that whole conversation as markdown
@@ -50,11 +124,17 @@ In chat, `/edit` asks your last question again reworded, `/again` tries another 
 
 Also: `models`, `review`, `status`, `logs`, `audit --verify`, `note`, `clear-cache`, `delegate`.
 
-## Very long input
+<!-- github --></details><!-- /github -->
+
+<!-- github --><details><summary><b>Very long input</b></summary><!-- /github -->
+
 One request holds up to 45,000 characters. For more, add `--long`: Hearth reads the text in pieces on this Mac, takes
 notes, then answers from them, up to 400,000 characters. A 63,000 character test took 1 minute 42 seconds.
 
-## Make it better
+<!-- github --></details><!-- /github -->
+
+<!-- github --><details><summary><b>Make it better: reasons, thumbs, flags, tests</b></summary><!-- /github -->
+
 ```bash
 ask why                             # why that model answered, factor by factor
 ask thumbs up                       # or down, moves the ranking for that kind of question
@@ -63,7 +143,10 @@ ask eval                            # test every local model, several minutes
 ask search-bench                    # compare search methods on your pulled embedding models
 ```
 
-## Privacy and your data
+<!-- github --></details><!-- /github -->
+
+<!-- github --><details><summary><b>Privacy and your data: tiers, encryption, export, wipe</b></summary><!-- /github -->
+
 ```bash
 ask tiers                           # what private, internal and public mean right now
 ask billing                         # days until cloud models switch off
@@ -73,6 +156,8 @@ ask retention                       # how long things are kept
 ask export hearth.json              # everything readable in one file
 ask wipe                            # delete it all, asks first
 ```
+
+<!-- github --></details><!-- /github -->
 
 ## What to expect
 - Content is private unless you pass `--public`. Private content never leaves the Mac, also on fallback.

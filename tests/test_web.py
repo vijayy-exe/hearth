@@ -453,3 +453,17 @@ def test_chart_axis_and_shape():
     svg = render.columns(["2026-01-01", "2026-01-02"], [("a", "s1", [1, 0]), ("b", "s2", [2, 0])])
     assert svg.count("<path") == 2 and "b: 2" in svg
     assert "NaN" not in render.columns([], [])
+
+
+def test_docs_leave_out_what_only_github_can_show():
+    text = "<!-- github -->\n<p align='center'>logo</p>\n<!-- /github -->\nHello\n\n<!-- github --><b>x</b><!-- /github -->\nEnd"
+    out = render.doc_html(text)
+    assert "logo" not in out and "github" not in out and "<b>" not in out and "&lt;" not in out
+    assert "Hello" in out and "End" in out
+
+
+def test_the_readme_has_no_raw_html_in_the_dashboard():
+    text = (Path(__file__).parent.parent / "README.md").read_text()
+    assert text.count("<!-- github -->") == text.count("<!-- /github -->") > 0
+    out = render.doc_html(text)
+    assert not [t for t in ("&lt;p", "&lt;div", "&lt;details", "&lt;/", "&lt;!--", "mermaid") if t in out]

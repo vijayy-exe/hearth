@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from html import escape
 
 from markdown_it import MarkdownIt
@@ -18,6 +19,11 @@ DOCS = MarkdownIt("commonmark", {"html": False}).enable("table").disable(["image
 
 def answer_html(text: str) -> str:
     return ANSWERS.render(text)
+
+
+def doc_html(text: str) -> str:
+    """One of our own docs. Logos, screenshots and diagrams for GitHub are marked, and left out here."""
+    return DOCS.render(re.sub(r"<!-- github -->.*?<!-- /github -->\n?", "", text, flags=re.DOTALL))
 
 
 def nice(top: float) -> int:

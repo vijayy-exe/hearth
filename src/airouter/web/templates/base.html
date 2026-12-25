@@ -15,7 +15,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <nav aria-label="Pages">
-  <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="20" height="20"> Hearth</a>
+  <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="24" height="24"> Hearth</a>
   {% for id, url, title, key in nav %}
   <a href="{{ url }}"{% if page == id %} aria-current="page"{% endif %} data-key="{{ key }}">{{ title }}{% if id == "approvals" %}<b class="badge" data-live="approvals"{% if not live.approvals %} hidden{% endif %}>{{ live.approvals }}</b>{% elif id == "jobs" %}<b class="badge quiet" data-live="running"{% if not live.running %} hidden{% endif %}>{{ live.running }}</b>{% endif %}</a>
   {% endfor %}

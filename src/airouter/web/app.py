@@ -607,9 +607,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
         if name not in pages:
             raise HTTPException(404, "no such page")
         with opened() as s:
-            return page(
-                "docs", s, names=list(pages), name=name, body=Markup(render.DOCS.render(pages[name].read_text()))
-            )
+            return page("docs", s, names=list(pages), name=name, body=Markup(render.doc_html(pages[name].read_text())))
 
     @app.get("/events")
     async def events(request: Request):

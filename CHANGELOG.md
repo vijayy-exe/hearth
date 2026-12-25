@@ -13,6 +13,7 @@ Added
 - Evals, thumbs, flags and `ask why`
 - Long reading, search by meaning, an internal tier, encryption, retention, export and wipe
 - MIT license
+- A logo: an H that is a fireplace
 - `doctor` says how to fix each problem
 - Antigravity as a second delegate. Both delegates are off and were never run for real
 
