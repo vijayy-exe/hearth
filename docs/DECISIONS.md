@@ -24,7 +24,7 @@
 
 - **A local dashboard is allowed.** The account holder lifted the earlier ban on a web UI for one local page, because
   approvals, routing and quota are easier to check on a page than in a terminal. The ban stays for anything reachable
-  from another machine. It is not built yet.
+  from another machine. Built in Phase C.
 - **File text travels as a JSON string.** With marker tags, `qwen3.5:4b` passed 26 of 36 injection cases. On one half
   of the cases, line prefixes passed 17 of 18 and a JSON string 18 of 18. On the other half, not used for the choice, the
   JSON string passed 18 of 18.
@@ -60,3 +60,19 @@
   so the smaller download wins. On the 12 plain questions alone, keywords did one better in the top six.
 - **Antigravity** has an official headless command, `agy -p`, in its docs. It is not installed here and open issues
   report that it hangs or prints nothing under another program, so its entry is unverified and off.
+
+# Phase C decisions, 2026-12-25
+
+- **The daemon serves the dashboard,** on 127.0.0.1 only. With the launchd agent, macOS holds the port, so a bookmark
+  works while the daemon sleeps.
+- **Sign in is a link, not a password.** `ask dashboard` gets a link over the private socket. It works once, for 60
+  seconds, and sets the session cookie.
+- **No Alpine and no chart library.** The brief named both. About 250 lines of plain JavaScript cover the chat, and the
+  server draws the charts as SVG. That leaves one vendored file, htmx, and a policy without inline or evaluated code.
+- **Links and images in answers stay plain text.** A file could talk a model into writing a link that carries private
+  text to another site when it is loaded or clicked.
+- **Approvals can be given in the terminal or on the page,** whichever comes first. The page shows the text, the payload
+  and the hash, and the choice counts only for that hash. The command still runs in the terminal that asked.
+- **The cost avoided has no default price.** Sources found on 2026-12-25 disagreed about Groq's price and its pricing page
+  could not be read, so the account holder enters one with its source.
+- **Models can be switched off on the page but not on.** Turning one on needs its limits read first, by hand.

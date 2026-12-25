@@ -31,3 +31,12 @@ notify = true                     # macOS notification when a background job end
 
 [backup]
 folder = ""                       # blank means backups/ beside the database
+
+[dashboard]
+enabled = true
+port = 8377                       # always on 127.0.0.1, run ask daemon install again after a change
+
+[overview]                        # US dollars for a million tokens at a paid provider you would otherwise use
+price_in = 0                      # 0 hides the estimate of the cost avoided
+price_out = 0
+price_source = ""                 # where the price came from, and when

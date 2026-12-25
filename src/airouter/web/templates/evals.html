@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block main %}
+<header><h1>Evals</h1></header>
+{% if flagged %}<h2>Flagged answers to review</h2>
+{% for id, model, why, q, answer in flagged %}<section class="card"><p class="asked">{{ q.prompt|short(400) }}</p><p>{{ answer|short(600) }}</p><p class="dim">{{ model|name }}, flagged: {{ why }}</p>
+<form hx-post="/evals/{{ id }}/accept" class="stack"><label>A good answer contains, one per line<textarea name="contains" rows="2"></textarea></label><label>A good answer never contains, one per line<textarea name="avoids" rows="2"></textarea></label><button>Make it a test case</button></form>
+<form hx-post="/evals/{{ id }}/reject"><button class="quiet">The answer was fine</button></form></section>{% endfor %}{% endif %}
+<h2>Latest results</h2>
+<table class="list"><tr><th>Model</th><th>Suite</th><th class="num">Passed</th><th>Run</th></tr>{% for m, suite, ok, n, ts, rev in rows %}<tr><td>{{ m|name }}</td><td>{{ suite }}</td><td class="num">{{ ok }} of {{ n }}</td><td>{{ ts|when }}, {{ rev }}</td></tr>{% else %}<tr><td colspan="4" class="dim">No results yet.</td></tr>{% endfor %}</table>
+<p class="dim">Run them with <code>ask eval</code>. It takes several minutes and keeps the models busy.</p>
+{% if failed %}<h2>Failed cases</h2><table class="list"><tr><th>Model</th><th>Case</th><th>Reason</th></tr>{% for m, suite, cid, why in failed %}<tr><td>{{ m|name }}</td><td>{{ suite }}/{{ cid }}</td><td>{{ (why or "")|short(160) }}</td></tr>{% endfor %}</table>{% endif %}
+{% endblock %}

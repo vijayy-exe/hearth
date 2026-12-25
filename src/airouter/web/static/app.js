@@ -1,0 +1,241 @@
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const csrf = $('meta[name="csrf"]').content;
+const post = (url, body, type = "application/x-www-form-urlencoded", signal) =>
+  fetch(url, { method: "POST", headers: { "X-CSRF-Token": csrf, "Content-Type": type }, body: body || "", signal });
+
+document.addEventListener("htmx:configRequest", (e) => { e.detail.headers["X-CSRF-Token"] = csrf; });
+document.addEventListener("htmx:responseError", (e) => flash(e.detail.xhr.responseText || "That did not work."));
+document.addEventListener("htmx:sendError", () => flash("Hearth is not running. In a terminal, run: ask dashboard"));
+
+// Short messages
+let flashTimer;
+function flash(text) {
+  const f = $("#flash");
+  f.textContent = text;
+  f.hidden = false;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { f.hidden = true; }, 6000);
+}
+document.addEventListener("flash", (e) => flash(e.detail.value));
+
+// Theme
+const themes = ["auto", "light", "dark"];
+const themeNow = () => document.documentElement.dataset.theme || "auto";
+$("#theme-name").textContent = themeNow();
+$("#theme").onclick = () => {
+  const next = themes[(themes.indexOf(themeNow()) + 1) % 3];
+  if (next === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("theme", next); } catch {}
+  $("#theme-name").textContent = next;
+};
+
+// Counts in the menu
+const live = new EventSource("/events");
+let before = null;
+live.addEventListener("live", (e) => {
+  const now = JSON.parse(e.data);
+  for (const b of document.querySelectorAll("[data-live]")) {
+    b.textContent = now[b.dataset.live];
+    b.hidden = !now[b.dataset.live];
+  }
+  const page = $("#main").dataset.page;
+  const moved = before && Object.keys(now).some((k) => (page === "approvals" ? k === "approvals" : true) && now[k] !== before[k]);
+  // Never swap a form or an open panel from under the reader
+  if (moved && (page === "jobs" || page === "approvals") && !$("#main details[open]"))
+    htmx.ajax("GET", location.pathname + location.search, { target: "#main", select: "#main", swap: "outerHTML" });
+  before = now;
+});
+
+// Chart tooltips
+document.addEventListener("pointermove", (e) => {
+  const mark = e.target.closest?.("[data-tip]");
+  let tip = $("#tip");
+  if (!mark) { tip?.remove(); return; }
+  if (!tip) { tip = document.createElement("div"); tip.id = "tip"; document.body.append(tip); }
+  tip.textContent = mark.dataset.tip;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px";
+});
+
+// Shortcuts
+let g = 0;
+$("#keys").onclick = () => $("#help").showModal();
+document.addEventListener("keydown", (e) => {
+  const typing = e.target.matches("input, textarea, select");
+  if (e.key === "Escape") {
+    if (chat?.stop) chat.stop.abort();
+    else if ($("#drawer")) $("#drawer").hidden = true;
+    if (typing) e.target.blur();
+    return;
+  }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "?") $("#help").showModal();
+  else if (e.key === "/") { e.preventDefault(); $("#prompt")?.focus(); }
+  else if (e.key === "g") g = Date.now();
+  else if (Date.now() - g < 1200) { const a = $(`nav a[data-key="${CSS.escape(e.key)}"]`); if (a) location.href = a.href; }
+});
+
+// Chat
+const box = $("#chat");
+const chat = box && { id: box.dataset.chat, files: [], stop: null, locked: box.dataset.locked === "true" };
+if (chat) {
+  const log = $("#log"), form = $("#ask"), prompt = $("#prompt"), tier = $("#tier");
+  const NOTES = {
+    private: "Private: answered on this Mac only.",
+    internal: "Internal: this Mac, or a cloud model with a checked no train policy.",
+    public: "Public: may go to a free cloud model, and its vendor may keep what you send.",
+  };
+  const showTier = () => { $("#tier-note").textContent = NOTES[tier.value] + (chat.locked ? " Fixed for this conversation." : ""); tier.disabled = chat.locked; };
+  showTier();
+  tier.onchange = showTier;
+  $("#project")?.addEventListener("change", (e) => {
+    const t = e.target.selectedOptions[0].dataset.tier;
+    if (t && !chat.locked) { tier.value = t; showTier(); }
+  });
+  log.scrollTop = log.scrollHeight;
+
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+  const showFiles = () => {
+    const f = $("#files");
+    f.replaceChildren(...chat.files.map((x, i) => {
+      const b = el("button", "quiet", `${x.name} ✕`);
+      b.type = "button"; b.title = "Remove";
+      b.onclick = () => { chat.files.splice(i, 1); showFiles(); };
+      return b;
+    }));
+    f.hidden = !chat.files.length;
+  };
+  const attach = async (list) => {
+    for (const f of list) {
+      if (f.size > 1_000_000) { flash(`${f.name} is larger than 1 MB`); continue; }
+      const text = await f.text();
+      if (text.includes("\0")) { flash(`${f.name} is not a text file`); continue; }
+      chat.files.push({ name: f.name, text });
+    }
+    showFiles();
+  };
+  $("#attach").onchange = (e) => { attach(e.target.files); e.target.value = ""; };
+  form.ondragover = (e) => e.preventDefault();
+  form.ondrop = (e) => { e.preventDefault(); attach(e.dataTransfer.files); };
+
+  // Read server sent events from a POST
+  async function* events(res) {
+    const read = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await read.read();
+      if (done) return;
+      buf += value;
+      let cut;
+      while ((cut = buf.indexOf("\n\n")) >= 0) {
+        const m = /^event: (\w+)\ndata: (.*)$/s.exec(buf.slice(0, cut));
+        buf = buf.slice(cut + 2);
+        if (m) yield [m[1], JSON.parse(m[2])];
+      }
+    }
+  }
+
+  async function answer(body, article) {
+    if (chat.stop) return false;
+    const out = el("div", "body streaming", "…");
+    article.replaceChildren(out);
+    article.setAttribute("aria-busy", "true");
+    chat.stop = new AbortController();
+    $("#send").hidden = true; $("#stop").hidden = false;
+    let text = "", sources = [], ok = false;
+    const say = (t) => { const p = el("p", "error", t); if (text) article.append(p); else article.replaceChildren(p); };
+    try {
+      const res = await post("/chat/send", JSON.stringify(body), "application/json", chat.stop.signal);
+      if (!res.ok) throw new Error(await res.text());
+      for await (const [kind, data] of events(res)) {
+        const low = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+        if (kind === "start") sources = data.sources;
+        else if (kind === "say" && !text) out.textContent = data + "…";
+        else if (kind === "chunk") { text += data; out.textContent = text; }
+        else if (kind === "error") say(data);
+        else if (kind === "done") {
+          ok = true;
+          out.classList.remove("streaming");
+          out.innerHTML = data.html; // made by the server from escaped text, without links, images or HTML
+          if (sources.length) article.append(el("p", "sources", "Sources: " + sources.join(", ")));
+          if (data.id) {
+            const t = $("#tools").content.cloneNode(true);
+            $(".tools", t).dataset.id = data.id;
+            $(".by", t).textContent = data.model.split("/").slice(1).join("/");
+            article.append(t);
+          }
+        }
+        if (low) log.scrollTop = log.scrollHeight;
+      }
+      if (!ok && !$(".error", article)) say("The answer was cut off.");
+    } catch (e) {
+      say(e.name === "AbortError" ? "Stopped." : e instanceof TypeError ? "Hearth is not running. In a terminal, run: ask dashboard" : e.message);
+    }
+    article.removeAttribute("aria-busy");
+    chat.stop = null;
+    $("#send").hidden = false; $("#stop").hidden = true;
+    return ok;
+  }
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const text = prompt.value.trim();
+    if (!text || chat.stop) return;
+    $("#empty")?.remove();
+    const f = new FormData(form), files = chat.files;
+    const you = el("article", "you"), reply = el("article", "reply");
+    you.append(el("p", "", text));
+    if (files.length) you.append(el("p", "dim", "with " + files.map((x) => x.name).join(", ")));
+    log.append(you, reply);
+    log.scrollTop = log.scrollHeight;
+    prompt.value = ""; chat.files = []; showFiles();
+    const body = { chat: chat.id, prompt: text, tier: tier.value, model: f.get("model") || null, think: f.has("think"), long: f.has("long"),
+      files, folder: f.get("folder") || "", project: f.get("project") || "" };
+    if (await answer(body, reply)) {
+      if (!chat.locked) { chat.locked = true; showTier(); history.replaceState(null, "", "/?c=" + chat.id); }
+    } else { prompt.value = prompt.value || text; if (files.length) { chat.files = files; showFiles(); } }
+    prompt.focus();
+  };
+  prompt.onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) form.requestSubmit(); };
+  $("#stop").onclick = () => chat.stop?.abort();
+
+  box.onclick = async (e) => {
+    const b = e.target.closest("[data-do]");
+    if (!b) return;
+    const what = b.dataset.do, drawer = $("#drawer");
+    if (what === "close") { drawer.hidden = true; return; }
+    const tools = b.closest(".tools"), id = tools.dataset.id, article = b.closest(".reply");
+    if (what === "why") {
+      const r = await fetch("/why/" + id);
+      if (!r.ok) return flash(await r.text());
+      drawer.innerHTML = await r.text(); // our own page, escaped by the server
+      drawer.hidden = false;
+    } else if (what === "copy") {
+      await navigator.clipboard.writeText($(".body", article).innerText);
+      flash("Copied");
+    } else if (what === "up" || what === "down" || what === "flag") {
+      const reason = what === "flag" ? window.prompt("What was wrong with it?") : "";
+      if (what === "flag" && !reason) return;
+      const r = await post(`/rate/${id}/${what}`, new URLSearchParams({ reason }));
+      flash(await r.text());
+      if (r.ok) for (const x of ["up", "down"]) $(`[data-do=${x}]`, tools).setAttribute("aria-pressed", String(x === what || (x === "down" && what === "flag")));
+    } else if (what === "redo" || what === "compare") {
+      if (chat.stop) return;
+      let you = article.previousElementSibling;
+      if (article.parentElement.classList.contains("pair")) you = article.parentElement.previousElementSibling;
+      const body = { chat: chat.id, prompt: $("p", you).textContent, tier: tier.value, model: $("#model").value || null, redo: Number(id), compare: what === "compare" };
+      if (what === "compare") {
+        if (!body.model) return flash("Choose the other model in the Model menu first.");
+        const pair = el("div", "pair"), other = el("article", "reply");
+        article.replaceWith(pair);
+        pair.append(article, other);
+        await answer(body, other);
+      } else {
+        const old = [...article.childNodes];
+        if (!(await answer(body, article))) { const why = $(".error", article); article.replaceChildren(...old); flash(why?.textContent || "Kept the earlier answer."); }
+      }
+    }
+  };
+}

@@ -36,10 +36,27 @@
 | Project notes stay in their tier | projects.py | test_project_notes_never_go_to_a_more_exposed_tier |
 | Asking again cannot change the tier | talk.py | test_again_keeps_the_tier |
 | Delegate approval covers the commit | tools/delegate.py | test_delegate_approval_covers_the_commit_and_times_out |
+| Dashboard only on 127.0.0.1, exact Host | daemon.py `web`, web/guard.py | test_dashboard_listens_on_loopback_only, test_host_is_exact |
+| Every page needs the session cookie | web/guard.py | test_every_page_needs_the_session |
+| Every change needs CSRF token and Origin | web/guard.py | test_every_change_needs_csrf_and_origin, test_other_sites_and_methods_are_refused |
+| Login link once, cookie HttpOnly and SameSite Strict | web/guard.py | test_login_link_works_once_and_sets_a_strict_cookie |
+| Rate limits on login and approval | web/guard.py | test_login_and_approval_are_rate_limited |
+| Strict content policy, no inline code | web/guard.py | test_headers_and_no_inline_code, tests/test_browser.py |
+| Model output never becomes live HTML | web/render.py | test_model_output_cannot_become_live_html |
+| Keys never reach the browser | web/app.py | test_keys_are_never_sent |
+| Page approval fits one exact hash, hidden characters shown | tools/inbox.py | test_approval_shows_the_exact_request_and_needs_its_hash |
+| Private chat stays local on the page too | web/app.py `build` | test_private_chat_never_reaches_the_cloud, test_chat_cannot_change_tier_midway |
+| Settings and models written only when valid | config.py | test_settings_are_validated_and_keep_comments, test_model_changes_are_written_and_checked |
+| Vendored script matches its hash | web/static/vendor | test_vendored_files_match_their_hashes |
 | Terminal control characters removed | cli.py `clean` | test_control_characters_are_removed |
 | Audit log tamper evident | store `audit` | test_exact_cache_and_audit_chain, test_audit_chain_with_two_writers |
 
 ## Known limits
+- Browsers share cookies between ports of one address. A different program that serves pages on 127.0.0.1 receives the
+  dashboard cookie if you visit it in the same browser. Do not open local servers you do not trust, or use
+  Settings, Sign out everywhere afterwards.
+- A program running as you can read the Keychain token if you allow it, and can then approve things. Hearth protects
+  against web pages, files and models, not against software already running in your account.
 - Encryption is off until you run `ask encrypt`. It protects the file, not a Mac that is unlocked and signed in as you.
 - Deleted rows and the old unencrypted file may still be readable on the disk or in backups made earlier.
 - The injection cases are short and written by us. They lower the risk, they do not remove it.

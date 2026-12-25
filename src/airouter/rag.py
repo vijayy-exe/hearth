@@ -200,5 +200,11 @@ async def rerank(
     return [hits[i] for i in [*first, *(i for i in range(len(hits)) if i not in first)]]
 
 
+CITE = (
+    "\n\nUse only the text above and cite the [file:line] of each passage you use. "
+    "If it does not say, reply that the files do not say."
+)
+
+
 def as_context(hits: list[tuple[str, int, str]]) -> str:
     return "\n\n".join(f"[{path}:{line}]\n{text}" for path, line, text in hits)

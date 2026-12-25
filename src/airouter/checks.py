@@ -22,7 +22,7 @@ class Check(BaseModel):
     fix: str = ""
 
 
-async def run_all(s: Session) -> list[Check]:
+async def run_all(s: Session, daemon: bool = True) -> list[Check]:
     out: list[Check] = []
 
     def add(name: str, good: bool | None, detail: str, fix: str = "") -> None:
@@ -73,10 +73,11 @@ async def run_all(s: Session) -> list[Check]:
     else:
         age = (time.time() - kept[0].stat().st_mtime) / 86400
         add("backups", age < 3, f"{len(kept)} kept, newest {age:.1f} days old", "ask backup now")
-    try:
-        h = await client.call("health")
-        add("daemon", True, f"running, pid {h['pid']}")
-    except client.Unavailable as e:
-        add("daemon", None, f"{e}, questions are answered in the terminal process")
+    if daemon:
+        try:
+            h = await client.call("health")
+            add("daemon", True, f"running, pid {h['pid']}, dashboard {h.get('dashboard', 'off')}")
+        except client.Unavailable as e:
+            add("daemon", None, f"{e}, questions are answered in the terminal process")
     add("background jobs", None, jobs.power_block() or "allowed now")
     return out

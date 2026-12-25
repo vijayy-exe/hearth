@@ -1,0 +1,2 @@
+<table>{% for c in checks %}<tr><td class="state {{ c.state }}">{{ {"ok": "✓ ok", "fix": "✕ fix", "info": "· note"}[c.state] }}</td><th scope="row">{{ c.name }}</th><td>{{ c.detail }}{% if c.fix %}<br><span class="dim">To fix:</span> <code>{{ c.fix }}</code>{% endif %}</td></tr>{% endfor %}
+<tr><td class="state ok">✓ ok</td><th scope="row">daemon</th><td>up for {{ (up / 60)|int }} min</td></tr></table>

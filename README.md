@@ -9,6 +9,10 @@ Double click `Hearth.command`. It starts Ollama if needed and opens a chat. Type
 
 It needs `uv` and Ollama with at least one allowlisted model.
 
+## Use it in a browser
+`uv run ask dashboard` opens a local page for chat, approvals, usage, models, search, jobs and settings. It is served
+from this Mac only. Press `?` there for shortcuts.
+
 ## Use it from a terminal
 Run these inside this folder. To have `ask` everywhere, run `uv tool install --editable .` once.
 

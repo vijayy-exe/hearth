@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block main %}<header><h1>Answer {{ a.id }}</h1></header><p class="dim">{{ a.ts|when }}, {{ a.model }}, {{ a.tier }}</p>
+<section class="card"><p class="asked">{{ a.request.prompt }}</p></section><section class="card body">{{ a.answer|markdown }}</section>{% endblock %}

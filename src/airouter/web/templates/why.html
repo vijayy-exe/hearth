@@ -1,0 +1,9 @@
+<div class="head"><h2>Why this model</h2><button type="button" class="plain" data-do="close">Close</button></div>
+<p><strong>{{ a.model }}</strong> answered. Tier {{ d.tier.value }}, task {{ d.task }}.</p>
+{% if d.factors %}
+<table><caption>Score, highest first</caption>
+{% for id in d.candidates if id in d.factors %}
+<tr class="group"><th scope="row">{{ id|name }}</th><td class="num">{{ "%.2f"|format(d.factors[id].values()|sum) }}</td></tr>
+{% for k, v in d.factors[id].items() %}<tr><td class="in">{{ k }}</td><td class="num">{{ "%+.2f"|format(v) }}</td></tr>{% endfor %}
+{% endfor %}</table>{% endif %}
+{% if d.refused %}<h3>Not allowed</h3><ul>{% for id, why in d.refused.items() %}<li>{{ id|name }}: {{ why }}</li>{% endfor %}</ul>{% endif %}

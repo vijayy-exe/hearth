@@ -25,7 +25,7 @@ Order: safety first, then measurement, then the parts that use the measurements.
 6. Conversation tools: history search, regenerate, compare, edit and resend, export
 7. Delegation: Claude Code and Antigravity, mocks only
 
-## Phase C: dashboard
+## Phase C: dashboard. Built 2026-12-25
 1. Server and its security tests before any page
 2. Chat and approvals, then overview, models, search, jobs, evals, audit, settings, docs
 3. Headless browser smoke test with fakes

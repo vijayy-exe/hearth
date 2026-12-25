@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block main %}<header><h1>Job {{ jid }}</h1><p><a href="/jobs">All jobs</a></p></header>
+<section class="card"><p class="asked">{{ q.prompt }}</p></section>
+<section class="card body">{% if result %}{{ result|markdown }}{% else %}<p>{{ status }}{% if error %}: {{ error }}{% endif %}</p>{% endif %}</section>{% endblock %}

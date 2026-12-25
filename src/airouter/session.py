@@ -18,6 +18,7 @@ from .providers.base import Provider
 from .providers.gemini import GeminiProvider
 from .providers.ollama import OllamaProvider
 from .providers.openai_compat import OpenAICompatProvider
+from .rag import Index, rerank
 from .router.router import run
 from .secrets import get_secret
 from .store import backup, crypto, upkeep
@@ -37,6 +38,15 @@ def data_dir() -> Path:
 def clean(text: str) -> str:
     """Drop control characters so a model or file cannot drive the terminal."""
     return CONTROL.sub("", text)
+
+
+BIDI = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
+
+
+def visible(text: str) -> str:
+    """For approvals: show characters that hide or reorder text instead of letting them act."""
+    show = lambda m: f"<U+{ord(m[0]):04X}>"
+    return BIDI.sub(show, CONTROL.sub(show, text))
 
 
 def fail(msg: str, code: int = 1) -> typer.Exit:
@@ -152,6 +162,14 @@ class Session:
             sys.stdout.flush()
         print()
         return "".join(out)
+
+    async def search_docs(self, folder: Path, question: str, reorder: bool = True) -> list[tuple[str, int, str]]:
+        """Passages from an indexed folder. Embeddings and reranking also run on this Mac."""
+        idx, model = Index(self.store), await self.embedder()
+        vec = await idx.query_vector(question, model, lambda t: self.ollama.embed(model, t)) if model else None
+        reorder = reorder and bool(self.policy.get("search", {}).get("rerank"))
+        hits = idx.search(folder, question, k=12 if reorder else 6, vector=vec, model=model)
+        return (await rerank(question, hits, self.collect))[:6] if reorder and len(hits) > 1 else hits
 
     async def collect(self, req: Request, use_cache: bool = True) -> str:
         return "".join([c async for c in self.stream(req, use_cache)])

@@ -1,0 +1,2 @@
+{% extends "base.html" %}
+{% block main %}<div class="docs"><p class="tabs">{% for n in names %}<a href="/docs/{{ n }}"{% if n == name %} aria-current="true"{% endif %}>{{ n.removesuffix(".md")|replace("_", " ")|capitalize }}</a>{% endfor %}</p><article class="body">{{ body }}</article></div>{% endblock %}

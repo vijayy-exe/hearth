@@ -45,7 +45,7 @@ def socket_path() -> Path:
 def code_id() -> str:
     """Changes when Hearth's code or its config folder does, so an old daemon is never used by newer code."""
     h = hashlib.sha256(str(find_config_dir()).encode())
-    for p in sorted(Path(__file__).parent.rglob("*.py")):
+    for p in sorted(q for q in Path(__file__).parent.rglob("*") if q.suffix in (".py", ".html", ".css", ".js")):
         st = p.stat()
         h.update(f"{p}{st.st_mtime_ns}{st.st_size}".encode())
     return h.hexdigest()[:16]
@@ -74,14 +74,14 @@ def setup_log() -> Path:
     return path
 
 
-def launchd_socket() -> socket.socket | None:
-    """The socket launchd opened for us, when it started us."""
+def launchd_socket(name: bytes) -> socket.socket | None:
+    """A socket launchd opened for us, when it started us."""
     try:
         activate = ctypes.CDLL(None).launch_activate_socket
     except (AttributeError, OSError):
         return None
     fds, n = ctypes.POINTER(ctypes.c_int)(), ctypes.c_size_t()
-    if activate(b"ask", ctypes.byref(fds), ctypes.byref(n)) != 0 or n.value < 1:
+    if activate(name, ctypes.byref(fds), ctypes.byref(n)) != 0 or n.value < 1:
         return None
     return socket.socket(fileno=fds[0])
 
@@ -230,12 +230,40 @@ class Daemon:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self.stop.wait(), self.tick)
 
-    async def run(self, sock: socket.socket) -> None:
+    def web(self, sock: socket.socket | None):
+        """The dashboard server, or None when it is off or its port is taken."""
+        from .web.app import serve_on
+
+        s = Session()
+        port = dashboard_port(s.policy)
+        s.close()
+        if not port:
+            return None
+        if not sock:
+            sock = socket.socket()
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                sock.bind(("127.0.0.1", port))
+            except OSError:
+                sock.close()
+                log.warning("port %d is taken, so there is no dashboard", port)
+                self.extra["dashboard"] = f"port {port} is taken"
+                return None
+        if sock.getsockname()[0] != "127.0.0.1":  # never serve another interface, whatever handed us the socket
+            raise OSError("the dashboard socket is not on 127.0.0.1")
+        return serve_on(self, sock)
+
+    async def run(self, sock: socket.socket, web: socket.socket | None = None) -> None:
         server = await asyncio.start_unix_server(self.handle, sock=sock, limit=LINE)
         log.info("started, pid %d", os.getpid())
         tick = asyncio.create_task(self.ticker())
+        site = self.web(web)
+        site_task = asyncio.create_task(site.serve()) if site else None
         await self.stop.wait()
         server.close()
+        if site and site_task:
+            site.should_exit = True
+            await asyncio.wait({site_task}, timeout=6)
         for _ in range(50):  # let answers in progress finish, up to five seconds
             if not self.active:
                 break
@@ -249,7 +277,7 @@ def serve(idle: float = IDLE, tick: float = TICK) -> int:
     setup_log()
     folder = data_dir()
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-    given = launchd_socket()
+    given, web = launchd_socket(b"ask"), launchd_socket(b"http")
     with (folder / "daemon.lock").open("w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -258,7 +286,7 @@ def serve(idle: float = IDLE, tick: float = TICK) -> int:
             return 0
         try:
             sock = given or open_socket(socket_path())
-            asyncio.run(Daemon(secrets.ensure_secret(TOKEN), idle, tick).run(sock))
+            asyncio.run(Daemon(secrets.ensure_secret(TOKEN), idle, tick).run(sock, web))
         except Exception:
             log.exception("daemon crashed")
             return 1  # launchd starts it again
@@ -268,14 +296,23 @@ def serve(idle: float = IDLE, tick: float = TICK) -> int:
     return 0
 
 
-def plist() -> dict:
+def dashboard_port(policy: dict) -> int:
+    """0 when the dashboard is off."""
+    d = policy.get("dashboard", {})
+    return int(d.get("port", 8377)) if d.get("enabled", True) else 0
+
+
+def plist(port: int = 0) -> dict:
     """launchd opens the socket and starts us on first use, after a crash, at login and once an hour for upkeep."""
     env = {k: os.environ[k] for k in ("AIROUTER_DATA", "AIROUTER_CONFIG") if k in os.environ}
+    sockets: dict = {"ask": {"SockPathName": str(socket_path()), "SockPathMode": 0o600}}
+    if port:  # so that a bookmark works while the daemon sleeps
+        sockets["http"] = {"SockNodeName": "127.0.0.1", "SockServiceName": str(port), "SockFamily": "IPv4"}
     return {
         "Label": LABEL,
         "ProgramArguments": [sys.executable, "-m", "airouter", "daemon", "run"],
         "EnvironmentVariables": {**env, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"},
-        "Sockets": {"ask": {"SockPathName": str(socket_path()), "SockPathMode": 0o600}},
+        "Sockets": sockets,
         "RunAtLoad": True,
         "StartInterval": 3600,
         "KeepAlive": {"SuccessfulExit": False},

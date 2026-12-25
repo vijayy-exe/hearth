@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block main %}
+<header><h1>Jobs</h1><p class="tabs" role="group" aria-label="Filter">{% for k in ("", "queued", "running", "done", "failed", "cancelled") %}<a href="/jobs?only={{ k }}"{% if only == k %} aria-current="true"{% endif %}>{{ k or "all" }}</a>{% endfor %}</p></header>
+{% if hold %}<p class="note">⏸ Local jobs are waiting: {{ hold }}.</p>{% endif %}
+<div class="scroll"><table class="list" id="jobs"><tr><th class="num">Job</th><th>Question</th><th>State</th><th>Asked</th><th class="num">Tries</th><th></th></tr>
+{% for r in rows %}<tr><td class="num"><a href="/jobs/{{ r.id }}">{{ r.id }}</a></td><td><a href="/jobs/{{ r.id }}">{{ r.q.prompt|short(80) }}</a>{% if r.error %}<br><small class="dim">{{ r.error|short(160) }}</small>{% endif %}</td>
+<td class="state {{ {'done': 'ok', 'failed': 'fix'}.get(r.status, 'info') }}">{{ {"done": "✓ ", "failed": "✕ ", "running": "▸ "}.get(r.status, "· ") }}{{ r.status }}</td><td>{{ r.ts|ago }}</td><td class="num">{{ r.attempts }}</td>
+<td class="acts">{% if r.status in ("failed", "cancelled") %}<form hx-post="/jobs/{{ r.id }}/retry"><button class="quiet">Retry</button></form>{% elif r.status in ("queued", "running") %}<form hx-post="/jobs/{{ r.id }}/cancel"><button class="quiet">Cancel</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="dim">No jobs. Start one with <code>ask --bg "question"</code>.</td></tr>{% endfor %}</table></div>
+{% endblock %}

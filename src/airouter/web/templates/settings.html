@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% macro box(name, on, text) %}<label class="check"><input type="checkbox" name="{{ name }}"{% if on %} checked{% endif %}> {{ text }}</label>{% endmacro %}
+{% block main %}
+<header><h1>Settings</h1></header>
+<form hx-post="/settings" class="stack card">
+<h2>Routing</h2>
+<label>Public questions go to <select name="public_order"><option value="cloud_first"{% if p.public_order == "cloud_first" %} selected{% endif %}>free cloud models first</option><option value="local_first"{% if p.public_order != "cloud_first" %} selected{% endif %}>this Mac first</option></select></label>
+<p class="dim">Questions are private unless you choose otherwise each time. That cannot be changed here.</p>
+<h2>History and jobs</h2>
+{{ box("history.save", p.get("history", {}).get("save", True), "Keep questions and answers") }}
+{{ box("jobs.notify", p.get("jobs", {}).get("notify", True), "Notify when a background job ends, without its text") }}
+<h2>Days to keep, 0 keeps for ever</h2>
+<div class="row">{% for k, v in keep.items() %}<label>{{ k.removesuffix("_days") }} <input type="number" name="{{ k }}" min="0" max="36500" value="{{ v }}"></label>{% endfor %}</div>
+<h2>Document search</h2>
+<label>Embedding model in Ollama, blank for keywords only <input name="search.embed_model" value="{{ p.get("search", {}).get("embed_model", "") }}"></label>
+{{ box("search.rerank", p.get("search", {}).get("rerank"), "Let the chat model reorder results, a few seconds slower") }}
+<h2 id="price">Price to compare with</h2>
+<p class="dim">US dollars for a million tokens at a paid provider you would otherwise use. Hearth ships no price.</p>
+<div class="row"><label>In <input type="number" step="any" min="0" name="overview.price_in" value="{{ p.get("overview", {}).get("price_in", 0) }}"></label><label>Out <input type="number" step="any" min="0" name="overview.price_out" value="{{ p.get("overview", {}).get("price_out", 0) }}"></label><label>Source and date <input name="overview.price_source" value="{{ p.get("overview", {}).get("price_source", "") }}"></label></div>
+<div><button>Save</button></div></form>
+<section class="card"><h2>Keys</h2><table>{% for k, there in keys %}<tr><td>{{ k }}</td><td>{{ "present" if there else "missing" }}</td></tr>{% endfor %}</table><p class="dim">Values never leave the Keychain. Add one with <code>ask set-key NAME</code> in a terminal.</p></section>
+<section class="card"><h2>Data</h2><p>Encryption is {{ "on" if encrypted else "off. Turn it on with" }}{% if not encrypted %} <code>ask encrypt</code>{% endif %}. Backups are in <code>{{ backups }}</code>. Settings are in <code>{{ folder }}</code>.</p>
+<div class="row"><button class="quiet" hx-post="/settings/backup">Back up now</button><button class="quiet" hx-post="/settings/clear-cache">Clear cached answers</button><button class="quiet" hx-post="/settings/signout" hx-confirm="Sign out every browser? Open the dashboard again with: ask dashboard">Sign out everywhere</button></div></section>
+{% endblock %}

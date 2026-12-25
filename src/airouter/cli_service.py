@@ -105,7 +105,7 @@ def install_agent() -> None:
     stop()
     path = agent_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(plistlib.dumps(daemon.plist()))
+    path.write_bytes(plistlib.dumps(daemon.plist(daemon.dashboard_port(Session().policy))))
     launchctl("bootout", f"gui/{os.getuid()}/{daemon.LABEL}")
     for _ in range(20):  # launchd needs a moment to forget the old one
         r = launchctl("bootstrap", f"gui/{os.getuid()}", str(path))
@@ -142,6 +142,22 @@ def daemon_install():
 def daemon_uninstall():
     """Remove the login item. Your data stays."""
     typer.echo("removed" if remove_agent() else "was not installed")
+
+
+@app.command()
+def dashboard(link: bool = typer.Option(False, "--link", help="Print the one time link instead of opening it")):
+    """Open the dashboard in your browser."""
+    if not start():
+        raise fail("the background process did not start, see: ask daemon logs")
+    got = asyncio.run(client.call("login"))
+    if not (url := got.get("url")):
+        why = (health() or {}).get("dashboard", "it is turned off in config/policy.toml")
+        raise fail(f"no dashboard: {why}")
+    if link:
+        typer.echo(url)
+    else:
+        subprocess.run(["open", url], check=False)
+        typer.echo("opened in your browser")
 
 
 @backup_app.command("now")

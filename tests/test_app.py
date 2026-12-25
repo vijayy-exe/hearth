@@ -78,7 +78,7 @@ def test_every_command_has_working_help():
 
 def test_apply_and_run_refuse_without_approval(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(cli, "confirm", lambda show: False)
+    monkeypatch.setattr(cli.inbox.ask, "wait", lambda self, *a: False)
     assert runner.invoke(cli.app, ["run", "touch", "x"]).exit_code == 1
     (tmp_path / "p.diff").write_text("--- /dev/null\n+++ b/new\n@@ -0,0 +1 @@\n+x\n")
     assert runner.invoke(cli.app, ["apply", "p.diff"]).exit_code == 1

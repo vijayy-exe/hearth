@@ -14,10 +14,8 @@ from .fileguard import FileRefused
 from .policy.engine import check
 from .providers.base import ProviderError, user_text
 from .session import Session, app, clean
-from .talk import TalkError, export_markdown, replace_last
+from .talk import TalkError, export_markdown, replace_last, trim
 from .types import Request, Tier
-
-HISTORY_CHARS = 12_000
 
 HELP = """/file PATH   attach a file to your next message
 /cd PATH     change the folder that files are read from
@@ -134,8 +132,7 @@ def chat(project: str = typer.Option(None, "--project")):
                 typer.echo(HELP)
                 continue
             if not redo:
-                while history and sum(len(h["content"]) for h in history) > HISTORY_CHARS:
-                    history = history[2:]
+                history = trim(history)
                 req = Request(
                     prompt=line,
                     context="\n\n".join(attached),

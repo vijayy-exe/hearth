@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% macro tools(id, model, rating) %}
+<div class="tools" data-id="{{ id }}">
+  <span class="by">{{ model|name }}</span>
+  <button type="button" class="plain" data-do="why">Why this model</button>
+  <button type="button" class="plain" data-do="up" aria-pressed="{{ 'true' if rating == 1 else 'false' }}">Good</button>
+  <button type="button" class="plain" data-do="down" aria-pressed="{{ 'true' if rating == -1 else 'false' }}">Bad</button>
+  <button type="button" class="plain" data-do="flag">Flag</button>
+  <button type="button" class="plain" data-do="copy">Copy</button>
+  <button type="button" class="plain" data-do="redo">Again</button>
+  <button type="button" class="plain" data-do="compare">Compare</button>
+</div>
+{% endmacro %}
+{% block main %}
+<div class="chat" id="chat" data-chat="{{ chat }}" data-locked="{{ 'true' if turns else 'false' }}">
+  <aside aria-label="Conversations">
+    <a class="button" href="/">New chat</a>
+    {% for cid, _, prompt, t in recent %}
+    <a href="/?c={{ cid }}"{% if cid == chat %} aria-current="page"{% endif %}>{{ prompt|short(60) }} <small>{{ t }}</small></a>
+    {% else %}<p class="dim">Past conversations appear here.</p>{% endfor %}
+  </aside>
+  <section class="talk">
+    <div id="log" aria-live="polite">
+      {% for t in turns %}
+      <article class="you"><p>{{ t.q.prompt }}</p>{% if t.q.context %}<p class="dim">with {{ "{:,}".format(t.q.context|length) }} characters of attached text</p>{% endif %}</article>
+      <article class="reply"><div class="body">{{ t.answer|markdown }}</div>{{ tools(t.id, t.model, t.rating) }}</article>
+      {% else %}
+      <div class="empty" id="empty"><h1>Ask something</h1><p>Private questions stay on this Mac.</p></div>
+      {% endfor %}
+    </div>
+    <form id="ask" autocomplete="off">
+      {% if not saving %}<p class="note">History is off, so each question stands alone.</p>{% endif %}
+      <div id="files" class="files" hidden></div>
+      <textarea id="prompt" name="prompt" rows="3" placeholder="Message Hearth" aria-label="Message" autofocus></textarea>
+      <div class="row">
+        <label>Tier <select name="tier" id="tier">{% for t in ("private", "internal", "public") %}<option{% if t == tier %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+        <label>Model <select name="model" id="model"><option value="">automatic</option>{% for m in models %}<option value="{{ m.id }}">{{ m.id|name }}</option>{% endfor %}</select></label>
+        {% if folders %}<label>Folder <select name="folder"><option value="">none</option>{% for f in folders %}<option value="{{ f }}">{{ f.split("/")[-1] }}</option>{% endfor %}</select></label>{% endif %}
+        {% if projects %}<label>Project <select name="project" id="project"><option value="">none</option>{% for p in projects %}<option data-tier="{{ p.tier.value }}">{{ p.name }}</option>{% endfor %}</select></label>{% endif %}
+        <label><input type="checkbox" name="think"> Think first</label>
+        <label><input type="checkbox" name="long"> Long read</label>
+        <label class="button quiet">Attach<input type="file" id="attach" multiple class="hidden-file"></label>
+        <button type="submit" id="send">Send</button>
+        <button type="button" id="stop" hidden>Stop</button>
+      </div>
+      <p class="dim" id="tier-note"></p>
+    </form>
+  </section>
+  <aside class="drawer" id="drawer" aria-label="Details" hidden></aside>
+</div>
+<template id="tools">{{ tools("", "", 0) }}</template>
+{% endblock %}

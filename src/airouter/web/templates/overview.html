@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block main %}
+<header><h1>Overview</h1>
+<p class="tabs" role="group" aria-label="Period">{% for d in (7, 30, 90) %}<a href="/overview?days={{ d }}"{% if d == n %} aria-current="true"{% endif %}>{{ d }} days</a>{% endfor %}</p></header>
+<div class="tiles">
+  <a class="tile" href="/activity?days={{ n }}"><span>Requests</span><strong>{{ "{:,}".format(o.total) }}</strong><small>{{ o.n_cached }} from the cache</small></a>
+  <a class="tile" href="/activity?days={{ n }}&only=local"><span>Answered on this Mac</span><strong>{{ o.share }}%</strong><small>{{ o.n_local }} here, {{ o.n_cloud }} cloud</small></a>
+  <a class="tile" href="/activity?days={{ n }}"><span>Tokens</span><strong>{{ "{:,}".format(o.tokens_in + o.tokens_out) }}</strong><small>{{ "{:,}".format(o.tokens_in) }} in, {{ "{:,}".format(o.tokens_out) }} out</small></a>
+  <a class="tile" href="/activity?days={{ n }}&only=failed"><span>Failures</span><strong>{{ o.failed }}</strong><small>{% if o.failed %}see each one{% else %}none{% endif %}</small></a>
+  <a class="tile" href="/settings#price"><span>Paid cost avoided, estimate</span>{% if o.saved is not none %}<strong>${{ "%.2f"|format(o.saved) }}</strong><small>at ${{ o.price[0] }} in, ${{ o.price[1] }} out per million{% if o.price[2] %}, {{ o.price[2] }}{% endif %}</small>{% else %}<strong>Not set</strong><small>enter a price to compare with</small>{% endif %}</a>
+</div>
+<section class="card"><h2>Requests per day</h2>
+<p class="legend"><i class="s1"></i>On this Mac <i class="s2"></i>Cloud <i class="s3"></i>Cache</p>
+{{ chart }}
+<details><summary>Show as a table</summary><table><tr><th>Day</th><th class="num">On this Mac</th><th class="num">Cloud</th><th class="num">Cache</th></tr>
+{% for d in o.days %}<tr><td>{{ d }}</td><td class="num">{{ o.local[loop.index0] }}</td><td class="num">{{ o.cloud[loop.index0] }}</td><td class="num">{{ o.cached[loop.index0] }}</td></tr>{% endfor %}</table></details>
+</section>
+<div class="two">
+<section class="card"><h2>Free limits today</h2>
+{% for q in quotas %}
+<h3><a href="/activity?days=1&model={{ q.id|urlencode }}">{{ q.id|name }}</a></h3>{{ q.meter }}
+<p>{{ q.used }} used{% if q.limit %} of {{ q.limit }}{% endif %}{% if q.remaining is not none %}, {{ q.remaining }} left by the vendor's count{% endif %}. Our count restarts at {{ q.reset }}.
+{% if q.cooldown %}<br>⏸ Resting for {{ q.cooldown }} s after a limit or failure.{% endif %}
+<br>{% if q.left is none or q.left < 0 %}✕ Off until the billing check is confirmed.{% else %}Billing check in {{ q.left }} days.{% endif %}</p>
+{% else %}<p class="dim">No cloud model is on.</p>{% endfor %}</section>
+<section class="card"><h2>Typical answer time</h2>
+<table>{% for ms, m, count in o.speed %}<tr><td><a href="/activity?days={{ n }}&model={{ m|urlencode }}">{{ m|name }}</a></td><td class="num">{{ ms|secs }}</td><td class="num dim">{{ count }} answer{{ "s" if count != 1 }}</td></tr>{% else %}<tr><td class="dim">No answers in this period.</td></tr>{% endfor %}</table>
+<p class="dim">The middle value of complete answers, from question to last word.</p></section>
+</div>
+<section class="card health"><h2>Health</h2><div hx-get="/health" hx-trigger="load" hx-swap="innerHTML"><p class="dim">Checking…</p></div></section>
+{% endblock %}

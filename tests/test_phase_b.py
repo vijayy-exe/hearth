@@ -118,7 +118,7 @@ async def test_daemon_refuses_a_wrong_token_and_serves_nothing(short, isolated, 
 
 async def test_daemon_has_no_tool_or_approval_operation(short, isolated):
     async with running(isolated):
-        for op in ("run", "apply", "delegate", "approve", "shell", "login"):
+        for op in ("run", "apply", "delegate", "approve", "shell"):
             assert "unknown" in (await client.call(op))["error"]
 
 

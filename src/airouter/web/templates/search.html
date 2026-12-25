@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block main %}
+<header><h1>Search</h1></header>
+<form class="row" action="/search" method="get" role="search"><input type="search" name="q" id="prompt" value="{{ q }}" placeholder="Words to find" aria-label="Words to find">
+<select name="folder" aria-label="Where"><option value="">past answers</option>{% for f, n in folders %}<option value="{{ f }}"{% if f == folder %} selected{% endif %}>{{ f }}, {{ n }} files</option>{% endfor %}</select>
+<select name="tier" aria-label="Tier"><option value="">every tier</option>{% for t in ("private", "internal", "public") %}<option{% if t == tier %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+<select name="model" aria-label="Model"><option value="">every model</option>{% for m in models %}<option value="{{ m }}"{% if m == model %} selected{% endif %}>{{ m|name }}</option>{% endfor %}</select><button>Search</button></form>
+{% if note %}<p class="note warn">⚠ {{ note }}</p>{% endif %}
+{% if folder %}{% for path, line, text in hits %}<section class="card"><h3>{{ path }}:{{ line }}</h3><pre>{{ text|visible }}</pre></section>{% else %}<p class="dim">{% if q %}Nothing found.{% else %}Type a question to search this folder.{% endif %}</p>{% endfor %}
+{% else %}{% for a in found %}<section class="hit-row"><a href="{% if a.chat %}/?c={{ a.chat }}{% else %}/answer/{{ a.id }}{% endif %}">{{ a.prompt|short(120) }}</a><p>{{ a.answer|short(200) }}</p><small class="dim">{{ a.ts|when }}, {{ a.model|name }}, {{ a.tier }}{% if a.rating %}, rated {{ "good" if a.rating > 0 else "bad" }}{% endif %}</small></section>{% else %}<p class="dim">Nothing found.</p>{% endfor %}{% endif %}
+{% if not folders %}<p class="dim">To search your own files, run <code>ask index FOLDER</code> in a terminal.</p>{% endif %}
+{% endblock %}

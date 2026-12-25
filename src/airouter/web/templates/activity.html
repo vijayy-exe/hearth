@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block main %}
+<header><h1>Activity</h1><p class="tabs" role="group" aria-label="Filter">{% for k, t in (("", "All"), ("local", "This Mac"), ("cloud", "Cloud"), ("cached", "Cache"), ("failed", "Failed")) %}<a href="/activity?days={{ days }}&only={{ k }}{% if model %}&model={{ model|urlencode }}{% endif %}"{% if only == k %} aria-current="true"{% endif %}>{{ t }}</a>{% endfor %}</p></header>
+<p class="dim">{{ total }} requests in {{ days }} days{% if model %} for {{ model }}{% endif %}{% if total > rows|length %}, the newest {{ rows|length }} shown{% endif %}. Questions are not part of this log.</p>
+<div class="scroll"><table class="list"><tr><th>When</th><th>Model</th><th>Tier</th><th>Task</th><th class="num">Tokens in</th><th class="num">Out</th><th class="num">Time</th><th>Result</th></tr>
+{% for r in rows %}<tr><td>{{ r.ts|when }}</td><td>{{ r.model|name }}</td><td>{{ r.tier }}</td><td>{{ r.task }}</td><td class="num">{{ r.tokens_in or 0 }}</td><td class="num">{{ r.tokens_out or 0 }}</td><td class="num">{{ (r.latency_ms or 0)|secs }}</td><td>{% if r.cached %}from cache{% elif r.ok %}ok{% else %}✕ {{ (r.error or "failed")|short(120) }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="8" class="dim">Nothing here.</td></tr>{% endfor %}</table></div>
+{% endblock %}

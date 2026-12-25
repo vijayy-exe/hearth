@@ -17,7 +17,7 @@ Project: Hearth (folder `ai-router`, package `airouter`), CLI `ask`. Read `docs/
 8. Model IDs and free limits change. Verify against vendor consoles and `ollama list`; never invent IDs.
 
 ## Status
-Phases A and B of `docs/ROADMAP_V1_1.md` are built. On 2026-12-25 the account holder said to finish all phases. Tests: `uv run pytest`,
+Phases A to C of `docs/ROADMAP_V1_1.md` are built. On 2026-12-25 the account holder said to finish all phases. Tests: `uv run pytest`,
 and `uv run pytest -m live` with Ollama running. Add a test for every rule above before changing related code.
 
 ## Conventions

@@ -7,8 +7,11 @@ import os
 import time
 from pathlib import Path
 
+from .providers.base import user_text
 from .store.db import Store
 from .types import Request, Tier
+
+HISTORY_CHARS = 12_000
 
 
 class TalkError(Exception):
@@ -41,6 +44,31 @@ def search(store: Store, words: str = "", limit: int = 20, before: int | None = 
     names = ("id", "ts", "model", "tier", "task", "prompt", "answer", "rating", "chat")
     rows = store.db.execute(q + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
     return [{**dict(zip(names, r, strict=True)), "prompt": json.loads(r[5])["prompt"]} for r in rows]
+
+
+def carry_on(store: Store, chat: str) -> tuple[Tier | None, list[dict[str, str]], bool]:
+    """Tier, history and whether untrusted text was read, to continue a saved conversation."""
+    row = store.db.execute(
+        "SELECT tier,request,answer FROM answers WHERE chat=? AND chat!='' AND replaced=0 ORDER BY id DESC LIMIT 1",
+        (chat,),
+    ).fetchone()
+    if not row:
+        return None, [], False
+    req = Request.model_validate(json.loads(row[1]))
+    turn = [
+        {
+            "role": "user",
+            "content": user_text(req.prompt, "(a long text, read in pieces)" if req.long else req.context),
+        },
+        {"role": "assistant", "content": row[2]},
+    ]
+    return Tier(row[0]), trim([*req.history, *turn]), req.untrusted or req.long or bool(req.context)
+
+
+def trim(history: list[dict[str, str]]) -> list[dict[str, str]]:
+    while history and sum(len(h["content"]) for h in history) > HISTORY_CHARS:
+        history = history[2:]
+    return history
 
 
 def again(store: Store, aid: int | None, model: str | None, prompt: str | None) -> Request:

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block main %}
+<header><h1>Audit</h1></header>
+<p class="state {{ 'ok' if intact else 'fix' }}">{% if intact %}✓ The chain is intact. No entry was changed.{% else %}✕ The chain is broken. An entry was changed or removed.{% endif %}</p>
+<div class="scroll"><table class="list"><tr><th class="num">No.</th><th>When</th><th>Event</th><th>Hash</th></tr>{% for id, ts, event, h in rows %}<tr><td class="num">{{ id }}</td><td>{{ ts|when }}</td><td class="wrap">{{ event }}</td><td><code>{{ h[:12] }}</code></td></tr>{% else %}<tr><td colspan="4" class="dim">Nothing yet.</td></tr>{% endfor %}</table></div>
+{% if rows|length == 100 %}<p><a href="/audit?before={{ rows[-1][0] }}">Older</a></p>{% endif %}
+{% endblock %}

@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS eval_results(id INTEGER PRIMARY KEY, ts REAL, rev TEX
   case_id TEXT, task TEXT, ok INT, ms INT, why TEXT);
 CREATE INDEX IF NOT EXISTS eval_latest ON eval_results(model, case_id, id);
 CREATE INDEX IF NOT EXISTS ledger_model ON ledger(model, id);
+CREATE TABLE IF NOT EXISTS inbox(id INTEGER PRIMARY KEY, ts REAL, kind TEXT, payload TEXT, show TEXT, hash TEXT,
+  pid INT, status TEXT DEFAULT 'waiting');
 CREATE TABLE IF NOT EXISTS projects(name TEXT PRIMARY KEY, body TEXT);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 """

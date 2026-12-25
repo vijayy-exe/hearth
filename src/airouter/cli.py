@@ -15,12 +15,12 @@ from .config import find_config_dir
 from .fileguard import FileRefused, read_text
 from .policy.engine import check
 from .providers.base import ProviderError
-from .rag import Index, as_context, rerank
+from .rag import CITE, Index, as_context
 from .router.router import decide
 from .secrets import set_secret
-from .session import CONTROL, Session, app, clean, confirm, data_dir, fail, tier_of
+from .session import CONTROL, Session, app, clean, data_dir, fail, tier_of
 from .store import crypto
-from .tools import approvals, delegate, sandbox
+from .tools import approvals, delegate, inbox, sandbox
 from .types import Request, Tier
 
 
@@ -261,21 +261,14 @@ def docs(
     s = Session()
 
     async def go() -> None:
-        idx, model = Index(s.store), await s.embedder()
-        vec = await idx.query_vector(question, model, lambda t: s.ollama.embed(model, t)) if model else None
-        use_rerank = bool(s.policy.get("search", {}).get("rerank")) and not search_only
-        hits = idx.search(folder, question, k=12 if use_rerank else 6, vector=vec, model=model)
-        if use_rerank and len(hits) > 1:
-            hits = (await rerank(question, hits, s.collect))[:6]
+        hits = await s.search_docs(folder, question, not search_only)
         if not hits:
             raise fail("nothing found. Index the folder first with: ask index")
         if search_only:
             for path, line, text in hits:
                 typer.echo(clean(f"{path}:{line}  {' '.join(text.split())[:100]}"))
             return
-        prompt = f"{question}\n\nUse only the text above and cite the [file:line] of each passage you use. "
-        prompt += "If it does not say, reply that the files do not say."
-        await s.show(Request(prompt=prompt, context=as_context(hits), tier=Tier.private, task="chat"))
+        await s.show(Request(prompt=question + CITE, context=as_context(hits), tier=Tier.private, task="chat"))
         typer.echo("\nsources: " + clean(", ".join(dict.fromkeys(f"{p}:{n}" for p, n, _ in hits))))
 
     try:
@@ -303,7 +296,7 @@ def run_cmd(argv: list[str], timeout: float = typer.Option(60, "--timeout")):
     s, cwd = Session(), Path.cwd().resolve()
     show = f"command: {argv}\nfolder:  {cwd}"
     try:
-        ok = approvals.request("shell", {"argv": argv, "cwd": str(cwd)}, show, confirm, s.store)
+        ok = approvals.request("shell", {"argv": argv, "cwd": str(cwd)}, show, inbox.ask(s.store), s.store)
         r = sandbox.run_shell(argv, cwd, ok, timeout)
     except approvals.NotApproved as e:
         raise fail(str(e)) from e
@@ -322,7 +315,7 @@ def apply_cmd(patch: Path):
         payload = {"patch": text, "cwd": str(cwd)}
         if CONTROL.search(text):
             raise FileRefused("patch contains control characters, so it cannot be shown faithfully")
-        ok = approvals.request("file_write", payload, f"{text}\nfolder: {cwd}", confirm, s.store)
+        ok = approvals.request("file_write", payload, f"{text}\nfolder: {cwd}", inbox.ask(s.store), s.store)
         r = sandbox.apply_patch(text, cwd, ok, s.files.get("blocked"))
     except (FileRefused, approvals.NotApproved, OSError) as e:
         raise fail(str(e)) from e
@@ -361,7 +354,7 @@ def delegate_cmd(
         if dry_run:
             typer.echo(clean(show) + f"\nstatus:  {why or 'ready'}\nNothing was run.")
             return
-        ok = approvals.request("external_send", plan, show, confirm, s.store)
+        ok = approvals.request("external_send", plan, show, inbox.ask(s.store), s.store)
         r, tree, branch = delegate.run_delegate(d, task, Path.cwd(), ok, data_dir() / "worktrees")
     except approvals.NotApproved as e:
         raise fail(str(e)) from e

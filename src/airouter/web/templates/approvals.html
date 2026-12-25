@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block main %}
+<header><h1>Approvals</h1></header>
+{% for r in waiting %}
+<section class="card approval"><h2>{{ {"shell": "Run a command", "file_write": "Change files", "external_send": "Send this repository to a vendor"}.get(r.kind, r.kind) }}</h2>
+<p class="dim">Asked {{ r.ts|ago }}. It waits up to 10 minutes.</p>
+<pre class="{{ 'diff' if r.kind == 'file_write' else '' }}">{% for line in (r.show|visible).splitlines() %}<span class="{{ 'add' if line[:1] == '+' else 'del' if line[:1] == '-' else '' }}">{{ line }}
+</span>{% endfor %}</pre>
+<details><summary>Exact content that is approved</summary><pre>{{ r.payload|pretty|visible }}</pre></details>
+<p class="dim">Hash <code>{{ r.hash }}</code>. The approval works once, and only for exactly this.</p>
+<div class="row">
+<form hx-post="/approvals/{{ r.id }}/approve"><input type="hidden" name="hash" value="{{ r.hash }}"><button>Approve</button></form>
+<form hx-post="/approvals/{{ r.id }}/deny"><input type="hidden" name="hash" value="{{ r.hash }}"><button class="quiet">Deny</button></form></div></section>
+{% else %}<section class="card"><p>Nothing is waiting. Requests from <code>ask run</code>, <code>ask apply</code> and <code>ask delegate</code> appear here.</p></section>{% endfor %}
+<h2>Earlier choices</h2>
+<table class="list">{% for ts, event in past %}<tr><td>{{ ts|when }}</td><td>{{ event.split()[0] }}</td><td>{{ event.split()[1] }}</td><td><code>{{ event.split()[2][:16] }}</code></td></tr>{% else %}<tr><td class="dim">None yet.</td></tr>{% endfor %}</table>
+<p><a href="/audit">Full audit log</a></p>
+{% endblock %}
