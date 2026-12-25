@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% macro usd(x) %}${{ "%.2f"|format(x) if (x * 100)|round == x * 100 else "%g"|format(x) }}{% endmacro %}
 {% macro state(r) %}<td class="state {{ r.state if r.state != 'off' else 'info' }}">{{ {"ok": "✓ ready", "fix": "✕ " ~ r.why, "off": "· off"}[r.state] }}</td>{% endmacro %}
-{% macro acts(r) %}{% if r.m.enabled %}
+{% macro acts(r, command="") %}{% if not r.m.enabled and not r.m.local %}<button type="button" class="quiet" data-copy="{{ command }} cloud {{ r.m.short }}">Copy command to turn on</button>{% endif %}{% if r.m.enabled %}
 {% if r.can_verify %}<form hx-post="/models/verify" hx-disabled-elt="find button"><input type="hidden" name="id" value="{{ r.m.id }}"><button class="quiet" title="Sends one short test question{% if not r.m.local %}, which {{ "charges your account a little" if r.m.paid else "counts toward the free limit" }}{% endif %}">Verify now</button></form>{% endif %}
 <form hx-post="/models/reviewed" hx-confirm="{% if r.m.local %}Mark {{ r.m.id }} as reviewed today?{% elif r.m.paid %}Only confirm this if you looked today at {{ r.m.price_url }} and the price is still ${{ "%g"|format(r.m.price_in) }} in and ${{ "%g"|format(r.m.price_out) }} out.{% else %}Only confirm this if you looked today at {{ r.m.billing_url or "the vendor's billing page" }} and there is no payment method and the plan is free. {{ r.m.id }} then stays on.{% endif %}"><input type="hidden" name="id" value="{{ r.m.id }}"><button class="quiet">Mark reviewed</button></form>
-<form hx-post="/models/disable" hx-confirm="Turn off {{ r.m.id }}? You turn it on again in allowlist.toml."><input type="hidden" name="id" value="{{ r.m.id }}"><button class="quiet">Disable</button></form>{% endif %}{% endmacro %}
+<form hx-post="/models/disable" hx-confirm="Turn off {{ r.m.id }}? {% if r.m.local %}You turn it on again in allowlist.toml.{% else %}You turn it on again in the Terminal app.{% endif %}"><input type="hidden" name="id" value="{{ r.m.id }}"><button class="quiet">Disable</button></form>{% endif %}{% endmacro %}
 {% macro list(rows) %}
 <div class="scroll"><table class="list"><tr><th>Model</th><th>State</th><th>Tiers</th><th class="num">Quality</th><th class="num">Evals</th><th class="num">Injection</th><th class="num">Time</th><th>Next check</th><th></th></tr>
 
@@ -13,23 +13,23 @@
 <td>{{ r.m.tiers|map(attribute="value")|join(", ") }}</td><td class="num">{{ r.m.quality }}</td>
 <td class="num">{% if r.evals[1] %}<a href="/evals">{{ r.evals[0] }}/{{ r.evals[1] }}</a>{% else %}–{% endif %}</td><td class="num">{% if r.injection[1] %}<a href="/evals">{{ r.injection[0] }}/{{ r.injection[1] }}</a>{% else %}–{% endif %}</td>
 <td class="num">{% if r.latency %}<a href="/activity?days=90&model={{ r.m.id|urlencode }}">{{ r.latency|secs }}</a>{% else %}–{% endif %}</td><td>{% if r.m.local or not r.m.enabled %}–{% elif r.left is none or r.left < 0 %}overdue{% else %}{{ r.left }} days{% endif %}</td>
-<td class="acts">{{ acts(r) }}</td></tr>{% endfor %}</table></div>
+<td class="acts">{{ acts(r, command) }}</td></tr>{% endfor %}</table></div>
 {% endmacro %}
 {% block main %}
 <header><h1>Models</h1></header>
 {% if not ollama %}<p class="note warn">⚠ Ollama is not running, so local models cannot answer. Open the Ollama app.</p>{% endif %}
 <section class="card"><h2>On this Mac</h2>{{ list(rows|selectattr("m.local")) }}</section>
+<section class="card"><h2>Free cloud models</h2>{{ list(free) }}
+<p class="dim">Paste the command in the Terminal app. It asks for your key and the vendor's current free limit, and that no payment method is set. Free models answer public questions only.</p></section>
 <section class="card"><h2>Claude, OpenAI, Gemini and Grok</h2>
 <p>Use them with your own API key. They charge your account, so they are off until you turn one on. Hearth uses one only when you pick it, and never for a private question.</p>
 <p class="spend">{% if limit %}${{ "%.2f"|format(spent) }} of ${{ "%.2f"|format(limit) }} used this month{{ meter }}{% else %}No monthly limit is set. Turning a model on asks for one.{% endif %}</p>
 <div class="scroll"><table class="list"><tr><th>Model</th><th>State</th><th class="num">Price in</th><th class="num">Price out</th><th>Key</th><th></th></tr>
 {% for r in paid %}<tr><th scope="row">{{ r.m.name }}<br><small class="dim">{{ r.m.vendor }}, short name {{ r.m.aliases[0] }}</small></th>{{ state(r) }}
 <td class="num">{{ usd(r.m.price_in) }}</td><td class="num">{{ usd(r.m.price_out) }}</td><td>{{ "key saved" if r.key else "no key" }}</td>
-<td class="acts">{% if r.m.enabled %}{{ acts(r) }}{% else %}<button type="button" class="quiet" data-copy="{{ command }} paid on {{ r.m.aliases[0] }}">Copy command to turn on</button>{% endif %}</td></tr>{% endfor %}</table></div>
+<td class="acts">{% if r.m.enabled %}{{ acts(r, command) }}{% else %}<button type="button" class="quiet" data-copy="{{ command }} paid on {{ r.m.aliases[0] }}">Copy command to turn on</button>{% endif %}</td></tr>{% endfor %}</table></div>
 <p class="dim">Prices are US dollars for a million tokens. Paste the command in the Terminal app. It asks for your API key, a monthly limit and a yes. Then start a new chat, set Tier to public and pick the model. A subscription, such as Claude or ChatGPT, does not work here.</p>
 {% for text, names in notes %}<p class="dim"><strong>{{ names|join(", ") }}:</strong> {{ text }}</p>{% endfor %}
 {% if shipped %}<p class="note">First run <code>{{ command }} init</code>. It makes your own settings folder.</p>{% endif %}
 </section>
-<section class="card"><h2>Free cloud models</h2>{{ list(free) }}
-<p class="dim">Turn one on by hand in <code>{{ path }}</code>, after reading the vendor's current limits.</p></section>
 {% endblock %}

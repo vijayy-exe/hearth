@@ -68,11 +68,19 @@ def load_allowlist(d: Path | None = None) -> tuple[list[ModelEntry], int]:
     return models, int(data.get("max_age_days", 30))
 
 
-def paid_catalogue() -> list[ModelEntry]:
-    """Paid models in use here, then the shipped ones that this settings folder does not have yet."""
+def cloud_catalogue(paid: bool) -> list[ModelEntry]:
+    """Free or paid cloud models in use here, then the shipped ones that this settings folder does not have yet."""
     here, _ = load_allowlist()
+    shipped = {m.id: m for m in load_allowlist(PROJECT_CONFIG)[0]}
+    for m in here:  # short names came later than some settings folders
+        m.aliases = m.aliases or (shipped[m.id].aliases if m.id in shipped else [])
     have = {m.id for m in here}
-    return [m for m in here if m.paid] + [m for m in load_allowlist(PROJECT_CONFIG)[0] if m.paid and m.id not in have]
+    found = here + [m for m in shipped.values() if m.id not in have]
+    return [m for m in found if m.paid == paid and not m.local]
+
+
+def paid_catalogue() -> list[ModelEntry]:
+    return cloud_catalogue(paid=True)
 
 
 def add_shipped(path: Path, mid: str) -> None:
@@ -166,7 +174,9 @@ def set_fields(path: Path, ids: set[str], fields: dict[str, str] | dict[str, boo
             new = literal(value)
             part, n = re.subn(rf"(?m)^({name}\s*=\s*){OLD_VALUE}", _put(new), part)
             if not n:
-                part = part.replace(m[0], f"{m[0]}\n{name} = {new}", 1)
+                end = part.find("\n", m.end())
+                end = len(part) if end < 0 else end
+                part = f"{part[:end]}\n{name} = {new}{part[end:]}"
         parts[i] = part
     replace_file(path, "".join(parts))
 

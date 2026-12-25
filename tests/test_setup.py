@@ -1,6 +1,8 @@
 import hashlib
 import os
+import re
 import subprocess
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -8,9 +10,11 @@ from conftest import SHIPPED
 from typer.testing import CliRunner
 
 from airouter import cli, cli_service, cli_setup, config, evals, migrate
+from airouter.policy.engine import check
 from airouter.session import DB_KEY
 from airouter.store import crypto
 from airouter.store.db import Store
+from airouter.types import Tier
 
 runner = CliRunner()
 
@@ -121,6 +125,61 @@ def test_cloud_setup_needs_key_limit_and_billing(home, isolated, monkeypatch):
     cli_setup.cloud_setup()
     assert on() == ["groq/openai/gpt-oss-120b"]
     assert next(m for m in config.load_allowlist()[0] if m.enabled and not m.local).daily_limit == 50
+
+
+def older_settings(home):
+    """A settings folder from before the Cloudflare backup was shipped."""
+    cli_setup.copy_config()
+    path = config.user_config() / "allowlist.toml"
+    parts = re.split(r"(?m)^(?=\[\[model\]\])", path.read_text())
+    path.write_text("".join(x for x in parts if "gpt-oss-120b" not in x or "groq/" in x))
+    return path
+
+
+def test_ask_cloud_turns_on_the_shipped_backup(home, isolated, monkeypatch):
+    path = older_settings(home)
+    mid, before = "cloudflare/@cf/openai/gpt-oss-120b", path.read_text()
+    assert mid not in before
+    asked, agreed = [], [False]
+    monkeypatch.setattr(cli_setup, "confirm", lambda t: asked.append(t) or agreed[0])
+    monkeypatch.setattr(cli_setup.typer, "prompt", lambda *a, **kw: kw["default"])
+    r = runner.invoke(cli.app, ["cloud", "cloudflare"])
+    assert r.exit_code and "ask set-key CLOUDFLARE_API_TOKEN" in r.output
+    isolated["CLOUDFLARE_API_TOKEN"] = "x"
+    r = runner.invoke(cli.app, ["cloud", "cloudflare"])  # the token alone is not enough
+    assert r.exit_code and "ask set-key CLOUDFLARE_ACCOUNT_ID" in r.output
+    isolated["CLOUDFLARE_ACCOUNT_ID"] = "y"
+    assert runner.invoke(cli.app, ["cloud", "cloudflare"]).exit_code and path.read_text() == before  # said no
+    assert "No payment method" in asked[-1]
+    agreed[0] = True
+    r = runner.invoke(cli.app, ["cloud", "cloudflare"])
+    assert r.exit_code == 0, r.output
+    m = next(m for m in config.load_allowlist()[0] if m.id == mid)
+    assert m.enabled and m.daily_limit == 100 and check(m, Tier.public, 30) is None
+    assert check(m, Tier.private, 30) and not m.handles_untrusted
+    assert m.max_output >= 4096 and m.effort == "low"
+
+
+def test_ask_cloud_lists_and_never_touches_paid_models(home):
+    path = older_settings(home)
+    path.write_text(path.read_text().replace('aliases = ["groq"]\n', ""))  # short names came later
+    out = runner.invoke(cli.app, ["cloud"]).output
+    assert re.search(r"off groq +gpt-oss-120b", out), out
+    assert "ask set-key GROQ_API_KEY" in runner.invoke(cli.app, ["cloud", "groq"]).output
+    assert "cloudflare" in out and "groq" in out and "off" in out and "claude" not in out
+    assert "may use free questions" in runner.invoke(cli.app, ["cloud", "gemini-free"]).output
+    r = runner.invoke(cli.app, ["cloud", "claude"])
+    assert r.exit_code and "no free cloud model" in r.output
+
+
+def test_doctor_names_every_missing_key(home, isolated):
+    cli_setup.copy_config()
+    stamp, mid = date.today().isoformat(), "cloudflare/@cf/openai/gpt-oss-120b"
+    path = config.user_config() / "allowlist.toml"
+    config.set_fields(path, {mid}, {"reviewed": stamp, "billing_confirmed": stamp})
+    config.set_fields(path, {mid}, {"enabled": True})
+    isolated["CLOUDFLARE_API_TOKEN"] = "x"
+    assert "ask set-key CLOUDFLARE_ACCOUNT_ID" in runner.invoke(cli.app, ["doctor"]).output
 
 
 def test_small_macs_are_not_offered_the_large_model():

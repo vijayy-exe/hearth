@@ -26,6 +26,9 @@ Run `ask doctor` first. It names each problem and the command that fixes it. Thi
   its real bill is unknown. The count starts again each month, in UTC.
 - **"the API key was refused":** save it again with `ask set-key` and its name: `ANTHROPIC_API_KEY`,
   `OPENAI_API_KEY`, `GEMINI_PAID_API_KEY` or `XAI_API_KEY`.
+- **Cloudflare says today's free allowance is used up.** Hearth rests it until midnight UTC and uses the next model.
+- **Cloudflare answers http 401, 403 or 404.** The token or the Account ID is wrong. Save them again with
+  `ask set-key CLOUDFLARE_API_TOKEN` and `ask set-key CLOUDFLARE_ACCOUNT_ID`.
 - **Grok is refused over the limit.** It needs at least $3.00 of your limit free for each question. Use `grok-lite`, or
   raise the limit with `ask paid limit`.
 

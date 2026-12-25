@@ -4,6 +4,8 @@
 - Private questions: nothing.
 - Public questions: the question, attached text and conversation go to the cloud model that answers. The vendor may
   keep or use them. Cloud models are off until you turn one on.
+- Cloudflare, if you turn it on: the same. It says it does not train on this text or keep it once it is not needed, with
+  [listed exceptions](https://developers.cloudflare.com/workers-ai/platform/data-usage/), read on 2026-12-25.
 - Claude, OpenAI, paid Gemini or Grok, if you turn one on: the same, for a public question where you picked that model. Claude Opus 5.6
   requires 30 days of data retention at Anthropic. xAI keeps questions and answers for 30 days and says it does not
   train on them without permission. Google says it does not use paid text to improve its products, but may use text sent

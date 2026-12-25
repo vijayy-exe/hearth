@@ -401,6 +401,15 @@ async def test_models_page_offers_the_paid_models_even_with_older_settings(site,
     assert "paid on claude" in r.headers["hx-trigger"]
 
 
+async def test_models_page_offers_the_cloudflare_backup_with_older_settings(site, conf):
+    p = conf / "allowlist.toml"
+    parts = re.split(r"(?m)^(?=\[\[model\]\])", p.read_text())
+    p.write_text("".join(x for x in parts if "@cf/openai" not in x))
+    free = (await site.get("/models")).text.split("<h2>Free cloud models</h2>")[1]
+    assert "gpt-oss-120b" in free and "ask cloud cloudflare" in free
+    assert "ask cloud groq" not in free  # already on
+
+
 async def test_verify_is_only_for_enabled_public_models(site, monkeypatch):
     seen = []
 

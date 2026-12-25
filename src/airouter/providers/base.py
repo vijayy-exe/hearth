@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import AsyncIterator
 from typing import Any, Protocol
 
@@ -67,6 +68,11 @@ def parse(raw: str) -> dict[str, Any]:
     if not isinstance(d, dict) or d.get("error"):
         raise ProviderError("provider reported an error")
     return d
+
+
+def day_left() -> float:
+    """Seconds until midnight UTC, when free daily allowances start again."""
+    return 86400 - time.time() % 86400
 
 
 def refused(code: int, paid: bool) -> str:

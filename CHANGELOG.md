@@ -2,6 +2,17 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.4.0, 2026-12-25
+
+Added
+- Cloudflare Workers AI as a free backup for Groq, with the same open model. It ships switched off
+- `ask cloud` lists the free cloud models and turns one on. The Models page has a button that copies the command
+- `effort` in allowlist.toml sets how long a free model thinks. Text from files and pages keeps the vendor's setting
+
+Fixed
+- `ask doctor`, setup and uninstall now know the Cloudflare Account ID, not only the token
+- A new field in allowlist.toml no longer moves the comment beside the model's id
+
 ## 1.3.0, 2026-12-25
 
 Added

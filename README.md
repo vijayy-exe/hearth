@@ -191,12 +191,21 @@ ask wipe                            # delete it all, asks first
 ## Turn on free cloud models (optional)
 Every cloud model ships switched off. Groq was tested with a real key on 2026-12-25. The Gemini adapter is tested only
 against a local fake server, and OpenRouter and Cloudflare were never called. A model switches off 30 days after your
-last billing check, shown by `ask billing`. `ask init` guides you, or by hand:
-1. In the vendor console, check that billing is off and read the free limits.
-2. `ask set-key GROQ_API_KEY` stores the key in the macOS Keychain.
-3. In `~/.config/hearth/allowlist.toml` set `enabled = true` and `daily_limit` for that model, then run `ask billing confirm`.
-4. Ask with `--public`. Cloud models answer public questions first and local models are the
-   backup. Set `public_order = "local_first"` in `~/.config/hearth/policy.toml` to reverse that.
+last billing check, shown by `ask billing`. In the vendor console,
+check that no payment method is set and read the free limits. Then:
+
+```bash
+ask cloud                           # the free cloud models, on or off
+ask cloud groq                      # asks for your key, the free limit and a yes
+ask cloud cloudflare                # a backup for Groq. Asks for an API token and your Account ID
+```
+
+Cloudflare runs the same open model as Groq. Its free plan gives
+[10,000 Neurons a day](https://developers.cloudflare.com/workers-ai/platform/pricing/), its unit of work, and then
+refuses instead of charging, so Hearth rests it until midnight UTC. That is about 119 answers a day with 500 tokens in
+and 1,000 out, by calculation. Stay on the Workers Free plan, because the paid plan charges beyond that.
+
+Ask with `--public`. Cloud models answer public questions first and local models are the backup. Set `public_order = "local_first"` in `~/.config/hearth/policy.toml` to reverse that.
 
 ## Use Claude, OpenAI, Gemini or Grok with your own account (optional)
 This costs money at the vendor, so it is off until you turn it on. You need an API key. A

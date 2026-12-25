@@ -20,9 +20,11 @@ import typer
 from . import cli_service as service
 from . import config, migrate, secrets
 from .config import data_dir, find_config_dir, load_allowlist, load_toml, set_fields
+from .policy.engine import find_model
 from .providers.base import ProviderError
 from .session import DB_KEY, Session, app, clean, confirm, fail
 from .store import crypto, upkeep
+from .types import ModelEntry
 
 SECRETS = [service.daemon.TOKEN, "HEARTH_DASHBOARD_TOKEN", DB_KEY]
 
@@ -138,29 +140,60 @@ def init(check: bool = typer.Option(False, "--check", help="Only look, change no
 
 def cloud_setup() -> None:
     """Offer each cloud model that is off. Hearth works without any of them."""
-    allow, _ = load_allowlist()
-    waiting = [m for m in allow if not m.local and not m.enabled and not m.paid]
+    waiting = [m for m in config.cloud_catalogue(paid=False) if not m.enabled]
     if not waiting or not yes("Set up a free cloud model for questions you mark public?"):
         say(None, "cloud models unchanged. Hearth works without them")
         return
     for m in waiting:
-        if not yes(f"Use {m.id}?"):
+        if yes(f"Use {m.id}?"):
+            ok, text = turn_on(m)
+            say(ok or None, text)
+
+
+def turn_on(m: ModelEntry) -> tuple[bool, str]:
+    """Ask for what a free cloud model needs. Nothing changes until the last yes."""
+    from .cli import set_key
+
+    if m.note:
+        typer.echo(m.note)
+    for name in m.needs:
+        if secrets.get_secret(name):
             continue
-        key = m.key_name or "GEMINI_API_KEY"
-        if not secrets.get_secret(key):
-            typer.echo(f"Store its key first, in this terminal: ask set-key {key}\nThen run ask init again.")
-            continue
-        limit = typer.prompt("Free requests a day, from the vendor's own limits page", type=int, default=0)
-        where = m.billing_url or "the vendor's billing page"
-        if limit < 1 or not confirm(f"{m.id}\nYou looked at {where} today. No payment method, and the plan is free."):
-            say(None, f"{m.id} stays off")
-            continue
-        path, stamp = find_config_dir() / "allowlist.toml", date.today().isoformat()
-        set_fields(path, {m.id}, {"reviewed": stamp, "billing_confirmed": stamp})
-        set_fields(path, {m.id}, {"daily_limit": limit})
-        set_fields(path, {m.id}, {"enabled": True})
-        Session().store.audit(f"enabled {m.id}, billing confirmed off")
-        say(True, f"{m.id} is on, for public questions only")
+        if not sys.stdin.isatty():
+            return False, f"first store its key, in a terminal: ask set-key {name}"
+        set_key(name, typer.prompt(f"Paste {name} once, nothing will show, then press Return", hide_input=True))
+    limit = typer.prompt("Free requests a day, from the vendor's own limits page", type=int, default=m.daily_limit)
+    where = m.billing_url or "the vendor's billing page"
+    if limit < 1 or not confirm(f"{m.id}\nYou looked at {where} today. No payment method, and the plan is free."):
+        return False, f"{m.id} stays off"
+    path, stamp = find_config_dir() / "allowlist.toml", date.today().isoformat()
+    config.add_shipped(path, m.id)
+    set_fields(path, {m.id}, {"reviewed": stamp, "billing_confirmed": stamp})
+    set_fields(path, {m.id}, {"daily_limit": limit})
+    set_fields(path, {m.id}, {"enabled": True})
+    Session().store.audit(f"enabled {m.id}, billing confirmed off")
+    return True, f"{m.id} is on, for public questions only"
+
+
+@app.command()
+def cloud(name: str = typer.Argument(None, help="Short name of the free model to turn on, for example cloudflare")):
+    """List the free cloud models, or turn one on."""
+    models = config.cloud_catalogue(paid=False)
+    if not name:
+        for m in models:
+            typer.echo(f"{'on ' if m.enabled else 'off'} {m.short:12} {m.name.split('/')[-1]}")
+        typer.echo("\nTurn one on: ask cloud cloudflare. They answer public questions only.")
+        return
+    mid = find_model(name, models)
+    picked = next((m for m in models if m.id == mid), None)
+    if not picked:
+        raise fail(f"no free cloud model called {name}. See: ask cloud")
+    if config.find_config_dir() == config.PROJECT_CONFIG and not config.CHECKOUT:
+        raise fail("first run: ask init")
+    ok, text = turn_on(picked)
+    if not ok:
+        raise fail(text)
+    say(True, text)
 
 
 def origin() -> Path | None:
@@ -239,7 +272,7 @@ def uninstall():
     else:
         say(None, f"kept {folder}")
     allow, _ = load_allowlist()
-    keys = sorted({m.key_name or "GEMINI_API_KEY" for m in allow if not m.local})
+    keys = sorted({k for m in allow if not m.local for k in m.needs})
     keys = [k for k in keys if secrets.get_secret(k)]
     if keys and confirm(f"Delete these API keys from the Keychain: {', '.join(keys)}. They stay valid at the vendor."):
         for k in keys:

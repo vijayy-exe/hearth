@@ -54,8 +54,8 @@ async def run_all(s: Session, daemon: bool = True) -> list[Check]:
             if not m.paid:
                 add(m.id, None, "disabled")
             continue
-        key, left = m.key_name or "GEMINI_API_KEY", due[m.id]
-        if not secrets.get_secret(key):
+        left, key = due[m.id], next((k for k in m.needs if not secrets.get_secret(k)), None)
+        if key:
             add(m.id, False, f"key {key} is missing", f"ask set-key {key}")
         elif left is None or left < 0:
             add(m.id, False, "off, the price or billing check is overdue", "ask billing confirm")

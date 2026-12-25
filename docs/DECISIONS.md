@@ -123,3 +123,15 @@
 - **Paid Gemini has a key of its own.** Google uses one kind of key for free and paid use. With one shared name, turning
   on billing would have made the free entry charge.
 - **The API address is api.grok.com.** xAI's documentation at docs.x.ai now forwards to docs.grok.com and names it.
+
+# Version 1.4 decisions, 2026-12-25
+- **Groq keeps its own thinking setting.** Light thinking was built to make it quicker and then measured on the real
+  service with ten questions, each asked once both ways. The middle time to the first word was 0.30 s against 0.50 s with
+  light thinking on five easy questions, and 0.48 s against 0.62 s on five harder ones. The seven answers that were
+  checked against a known result were right both ways. Light thinking used 22 percent fewer output tokens (1,610 against 2,074), but Groq's
+  limit of 100 questions a day is reached first.
+- **Cloudflare uses light thinking,** because its free allowance counts tokens.
+- **Cloudflare ranks just below Groq** until its speed is known. No independent figure was found.
+- **Cloudflare gets no file or web text** until it passes the injection evals there.
+- **Weak terms are shown before a yes.** Free Gemini and the NVIDIA model on OpenRouter may use text to improve products.
+- **An answer length is sent to Cloudflare.** Its model page gives 256 tokens as the default, which cuts answers short.

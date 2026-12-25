@@ -7,7 +7,7 @@ import httpx
 
 from ..secrets import get_secret
 from ..types import XAI, ModelEntry, Request, Usage
-from .base import STOPPED, ProviderError, messages, number, parse, refused
+from .base import STOPPED, ProviderError, day_left, messages, number, parse, refused
 
 PAID_WAIT = httpx.Timeout(300, connect=5)  # a model can think for minutes, and a lost answer still costs money
 
@@ -40,6 +40,12 @@ class OpenAICompatProvider:
                 body["store"] = False
             elif not entry.max_thinking:  # its ceiling leaves thinking out, so think only when that was set aside
                 body["reasoning_effort"] = "none"
+        else:
+            if entry.max_output:
+                body["max_tokens"] = entry.max_output
+            # Text from files and pages keeps the vendor's own setting, the one that passed the injection evals.
+            if entry.effort and not req.has_untrusted:
+                body["reasoning_effort"] = "high" if req.think else entry.effort
         try:
             async with self.client.stream(
                 "POST",
@@ -51,6 +57,8 @@ class OpenAICompatProvider:
                 left = number(r.headers.get("x-ratelimit-remaining-requests"))
                 remaining = int(left) if left is not None else None
                 if r.status_code == 429:
+                    if b"daily free allocation" in await r.aread():  # Cloudflare, which sends no retry-after
+                        raise ProviderError("today's free allowance is used up", cooldown=day_left(), charged=False)
                     wait = number(r.headers.get("retry-after"))
                     why = "rate limited, or the account has no credits" if entry.paid else "rate limited"
                     raise ProviderError(why, cooldown=60 if wait is None else wait, remaining=remaining, charged=False)

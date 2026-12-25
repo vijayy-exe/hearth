@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -114,3 +115,43 @@ async def test_answers_have_a_length_cap_and_say_when_it_is_hit(server):
     text, _ = await collect(OllamaProvider(server.url), OLLAMA)
     assert text.startswith("a") and "stopped at the length limit" in text
     assert 0 < server.seen[0][2]["options"]["num_predict"] <= 4096
+
+
+async def test_light_thinking_is_for_plain_questions_only(server):
+    server.reply = (200, {}, sse(delta("ok", "stop"), "[DONE]"), 0)
+
+    async def sent(entry, **kw):
+        await collect(OpenAICompatProvider(), entry, Request(prompt="q", **kw))
+        return server.seen[-1][2]
+
+    light = groq(server).model_copy(update={"effort": "low"})
+    assert (await sent(light))["reasoning_effort"] == "low"
+    assert (await sent(light, think=True))["reasoning_effort"] == "high"
+    # The injection evals were passed at the vendor's own setting, so text from files and pages keeps it.
+    assert "reasoning_effort" not in await sent(light, context="a page")
+    assert "reasoning_effort" not in await sent(light, untrusted=True)
+    assert "reasoning_effort" not in await sent(groq(server), think=True)  # not every model knows the word
+    assert "max_tokens" not in await sent(light)
+    # Cloudflare stops after 256 tokens unless it is told otherwise.
+    assert (await sent(light.model_copy(update={"max_output": 4096})))["max_tokens"] == 4096
+
+
+def test_effort_must_be_a_level_the_vendors_know():
+    with pytest.raises(ValueError):
+        ModelEntry(id="groq/x", provider="openai_compat", tiers=["public"], effort="turbo")
+
+
+async def test_cloudflare_rests_until_its_free_day_starts_again(server):
+    entry = groq(server).model_copy(update={"base_url": server.url + "/{CLOUDFLARE_ACCOUNT_ID}/ai/v1"})
+    used_up = '{"errors":[{"code":3036,"message":"You have used up your daily free allocation of 10,000 neurons."}]}'
+    server.reply = (429, {}, [used_up], 0)
+    with pytest.raises(ProviderError, match="free allowance") as e:
+        await collect(OpenAICompatProvider(), entry)
+    now = datetime.now(UTC)
+    left = 86400 - (now.hour * 3600 + now.minute * 60 + now.second)
+    assert e.value.cooldown == pytest.approx(left, abs=5) and not e.value.charged
+    assert server.seen[0][0] == "/test-value/ai/v1/chat/completions"
+    server.reply = (429, {}, ['{"errors":[{"code":3040,"message":"Capacity temporarily exceeded"}]}'], 0)
+    with pytest.raises(ProviderError) as e:
+        await collect(OpenAICompatProvider(), entry)
+    assert e.value.cooldown == 60

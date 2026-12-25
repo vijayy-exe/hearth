@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -62,6 +64,7 @@ class ModelEntry(BaseModel):
     price_out: float = 0
     price_url: str = ""
     max_output: int = 0  # tokens, thinking included
+    effort: Literal["", "low", "medium", "high"] = ""  # thinking for plain questions to a free model
     max_thinking: int = 0  # tokens of thinking on top, for a vendor whose ceiling leaves thinking out
     note: str = ""  # what to know before turning it on
     spend_limit: float = 0  # US dollars a month for all paid models, always taken from policy.toml
@@ -69,6 +72,15 @@ class ModelEntry(BaseModel):
     @property
     def name(self) -> str:
         return self.id.split("/", 1)[-1]
+
+    @property
+    def short(self) -> str:
+        return self.aliases[0] if self.aliases else self.id
+
+    @property
+    def needs(self) -> list[str]:
+        """Names of the secrets this model uses, the key first."""
+        return [self.key_name or "GEMINI_API_KEY", *re.findall(r"\{(\w+)\}", self.base_url)]
 
     @property
     def vendor(self) -> str:

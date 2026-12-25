@@ -27,7 +27,16 @@ from .. import checks, feedback, jobs, projects, secrets, talk
 from ..assistant import desk, reminders, sample, think, write
 from ..cli_assistant import WHAT, switch
 from ..cli_paid import before
-from ..config import DOCS_DIR, PROJECT_CONFIG, command, find_config_dir, paid_catalogue, set_fields, set_policy
+from ..config import (
+    DOCS_DIR,
+    PROJECT_CONFIG,
+    cloud_catalogue,
+    command,
+    find_config_dir,
+    paid_catalogue,
+    set_fields,
+    set_policy,
+)
 from ..fileguard import BLOCKED, MAX_BYTES, _is_blocked
 from ..providers.base import ProviderError
 from ..rag import CITE, Index, as_context
@@ -553,7 +562,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 if text := before(r["m"]):
                     notes.setdefault(text, []).append(r["m"].name)
             return page(
-                "models", s, rows=rows, free=[r for r in rows if not r["m"].local], paid=paid, limit=limit, spent=spent,
+                "models", s, rows=rows, free=[data.model_row(s, m, have) for m in cloud_catalogue(paid=False)], paid=paid, limit=limit, spent=spent,
                 notes=notes.items(),
                 meter=Markup(render.meter(spent / limit, f"{spent / limit:.0%} of the monthly limit used")) if limit else "",
                 command=command(), path=find_config_dir() / "allowlist.toml", shipped=find_config_dir() == PROJECT_CONFIG,
@@ -573,6 +582,8 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 set_fields(path, {mid}, {"enabled": False})
                 s.store.audit(f"disabled {mid}")
                 said = f"{mid} is off. To turn it on again, set enabled = true in {path}"
+                if not m.local and not m.paid:
+                    said = f"{mid} is off. To turn it on again: {command()} cloud {m.short}"
                 if m.paid:
                     said = f"{mid} is off. To turn it on again: {command()} paid on {m.aliases[0]}"
             elif action == "reviewed":
@@ -699,7 +710,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
     @app.get("/settings")
     async def settings():
         with opened() as s:
-            keys = {m.key_name or "GEMINI_API_KEY" for m in s.allow if not m.local}
+            keys = {k for m in s.allow if not m.local for k in m.needs}
             return page(
                 "settings",
                 s,

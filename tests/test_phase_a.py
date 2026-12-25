@@ -280,6 +280,7 @@ def test_set_fields_adds_missing_and_rejects_injection(tmp_path):
     p.write_text('[[model]]\nid = "a"  # note\nprovider = "ollama"\ntiers = []\n')
     config.set_fields(p, {"a"}, {"reviewed": "2026-01-01"})
     assert config.load_toml(p)["model"][0]["reviewed"] == "2026-01-01"
+    assert 'id = "a"  # note\n' in p.read_text()  # the note stays beside the id
     with pytest.raises(ValueError):
         config.set_fields(p, {"a"}, {"reviewed": '"\nenabled = true'})
 
