@@ -17,3 +17,5 @@
 - **No reranker.** Keyword and vector ranks are merged instead. A reranker needs another model in memory.
 - **Phase 3 is mostly out.** Notes are built. The agent loop and MCP servers are not: they need new dependencies and
   would let models call tools.
+- **Public questions go to the cloud first.** Chosen by the account holder on 2026-12-25 for better and faster answers.
+  Local models take over if the cloud model fails before output or its quota ends. Private routing is unchanged.

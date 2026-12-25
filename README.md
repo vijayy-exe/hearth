@@ -42,7 +42,8 @@ The Gemini adapter is tested only against a local fake server. To turn one on:
 1. In the vendor console, check that billing is off and read the free limits.
 2. `uv run ask set-key GROQ_API_KEY` stores the key in the macOS Keychain.
 3. In `config/allowlist.toml` set `enabled = true`, `reviewed` and `daily_limit` for that model.
-4. Ask with `--public`. Local models still go first. Pick a cloud model with `--model`.
+4. Ask with `--public`. Cloud models answer public questions first and local models are the
+   backup. Set `public_order = "local_first"` in `config/policy.toml` to reverse that.
 
 ## Limits
 - Local models of this size make mistakes. Check anything that matters.

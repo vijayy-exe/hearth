@@ -25,7 +25,12 @@ def score(m: ModelEntry, store: Store) -> float:
 
 
 def decide(
-    req: Request, allow: list[ModelEntry], max_age: int, store: Store, default_tier: Tier = Tier.private
+    req: Request,
+    allow: list[ModelEntry],
+    max_age: int,
+    store: Store,
+    default_tier: Tier = Tier.private,
+    cloud_first: bool = False,
 ) -> Decision:
     tier, task = resolve_tier(req, default_tier), classify_task(req)
     refused: dict[str, str] = {}
@@ -49,7 +54,9 @@ def decide(
             ok.append(m)
     if req.model and not refused and not ok:
         refused[req.model] = "not in the allowlist"
-    ok.sort(key=lambda m: (not m.local, -score(m, store)))  # local always first
+    # Local first, unless the user chose cloud first, which only ever applies to public questions.
+    cloud = cloud_first and tier == Tier.public
+    ok.sort(key=lambda m: (m.local == cloud, -score(m, store)))
     return Decision(tier=tier, task=task, candidates=[m.id for m in ok], refused=refused)
 
 
@@ -62,8 +69,9 @@ async def run(
     max_fallbacks: int = 2,
     default_tier: Tier = Tier.private,
     use_cache: bool = True,
+    cloud_first: bool = False,
 ) -> AsyncIterator[str]:
-    d = decide(req, allow, max_age, store, default_tier)
+    d = decide(req, allow, max_age, store, default_tier, cloud_first)
     if not d.candidates:
         reasons = "; ".join(f"{k}: {v}" for k, v in d.refused.items()) or "the allowlist is empty"
         raise ProviderError(f"no allowed model for this request. {reasons}", retryable=False)

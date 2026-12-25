@@ -173,3 +173,20 @@ def test_decision_is_under_5_ms(tmp_path):
 def test_database_is_private_to_the_user(tmp_path):
     Store(tmp_path / "d" / "x.db")
     assert (tmp_path / "d" / "x.db").stat().st_mode & 0o077 == 0
+
+
+async def test_cloud_first_applies_to_public_only():
+    cloud = m("groq/x", "openai_compat", ("internal", "public"), daily_limit=10)
+    allow, store = [m("ollama/a", quality=9), cloud], Store()
+
+    def order(tier):
+        return decide(Request(prompt="q", tier=tier), allow, 30, store, cloud_first=True).candidates
+
+    assert order(Tier.public) == ["groq/x", "ollama/a"]
+    assert order(Tier.internal) == ["ollama/a", "groq/x"]
+    assert order(Tier.private) == order(None) == ["ollama/a"]
+    # A failing cloud model, or a used up quota, hands over to the local model.
+    prov = {"openai_compat": Fake(err=ProviderError("down")), "ollama": Fake("local")}
+    assert await go(Request(prompt="q", tier=Tier.public), allow, prov, store, cloud_first=True) == "local"
+    store.record_use("groq/x", remaining=0)
+    assert order(Tier.public) == ["ollama/a"]

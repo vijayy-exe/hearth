@@ -68,6 +68,7 @@ class Session:
             "gemini": GeminiProvider(**self.providers_cfg.get("gemini", {})),
             "openai_compat": OpenAICompatProvider(),
         }
+        self.cloud_first = self.policy.get("public_order") == "cloud_first"
         self.default = Tier(self.policy.get("default_tier", "private"))
         self.files = self.policy.get("files", {})
         self.embed_model = self.policy.get("search", {}).get("embed_model", "")
@@ -79,7 +80,9 @@ class Session:
 
     def stream(self, req: Request, use_cache: bool = True):
         n = self.policy["max_fallbacks"]
-        return run(req, self.allow, self.providers, self.store, self.max_age, n, self.default, use_cache)
+        return run(
+            req, self.allow, self.providers, self.store, self.max_age, n, self.default, use_cache, self.cloud_first
+        )
 
     async def show(self, req: Request, use_cache: bool = True) -> str:
         out = []
@@ -139,7 +142,7 @@ def ask(
     context = "\n\n".join(c for c in ctx if c.strip()).strip()
     req = Request(prompt=prompt, context=context, tier=tier_of(private, public), task=task, model=model, think=think)
     if why:
-        typer.echo(decide(req, s.allow, s.max_age, s.store, s.default).model_dump_json(indent=2))
+        typer.echo(decide(req, s.allow, s.max_age, s.store, s.default, s.cloud_first).model_dump_json(indent=2))
         return
     if bg:
         jid = jobq.enqueue(s.store, req)

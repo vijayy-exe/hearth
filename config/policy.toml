@@ -1,4 +1,5 @@
 default_tier = "private"          # when unsure, stay private
+public_order = "cloud_first"      # or "local_first", private questions are always local
 max_fallbacks = 2                 # same tier only, never after partial streaming, 2 is the ceiling
 hedging = false                   # must stay false
 semantic_cache = false            # must stay false
