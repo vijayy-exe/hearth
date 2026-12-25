@@ -4,6 +4,9 @@
 - Private questions: nothing.
 - Public questions: the question, attached text and conversation go to the cloud model that answers. The vendor may
   keep or use them. Cloud models are off until you turn one on.
+- Claude or OpenAI, if you turn one on: the same, for a public question where you picked that model. Claude Opus 5.6
+  requires 30 days of data retention at Anthropic.
+- Mail, calendar and reminders: nothing. A draft you open and send goes out from your own mail app.
 - `ask delegate`: your repository goes to the vendor of that tool. It is off, and asks each time.
 - `ollama pull`: Ollama downloads a model. Your text is not part of that.
 - Hearth has no telemetry, no account and no update check.
@@ -15,6 +18,8 @@
 | Exact answer cache, jobs | same file | 30 days |
 | Usage, without questions | same file | until you delete it |
 | Audit log of approvals and changes | same file | until you delete it |
+| Reminders you add, spending on paid models | same file | until you delete it |
+| Copy of recent mail, events and Apple reminders | `~/.local/share/hearth/desk.db`, no backup | 14 days of mail, until `ask assistant off` |
 | Notes, projects, search index | same file | until you delete them |
 | Backups | `~/.local/share/hearth/backups` | the last seven days that had one |
 | Service log, without questions | `~/.local/share/hearth/logs` | about 4 MB |
@@ -24,6 +29,8 @@ Change the days in Settings, or with `[retention]` in `policy.toml`. Backups kee
 Only your user account can read these files. `ask encrypt` also encrypts the database and new backups.
 
 ## See it, take it, delete it
+A chat question about your mail is saved like any other question, with the passages it used, so those are in backups.
+
 `ask export FILE` writes everything readable. `ask wipe` deletes the database. `ask uninstall` also offers to delete
 backups, logs and keys. Deleted data can remain in Time Machine.
 

@@ -9,7 +9,7 @@ import secrets as random_secrets
 import socket
 import time
 import uuid
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs
@@ -24,6 +24,8 @@ from markupsafe import Markup
 from pydantic import BaseModel, Field, ValidationError
 
 from .. import checks, feedback, jobs, projects, secrets, talk
+from ..assistant import desk, reminders, sample, think, write
+from ..cli_assistant import WHAT, switch
 from ..config import DOCS_DIR, find_config_dir, set_fields, set_policy
 from ..fileguard import BLOCKED, MAX_BYTES, _is_blocked
 from ..providers.base import ProviderError
@@ -43,6 +45,7 @@ if TYPE_CHECKING:
 HERE = Path(__file__).parent
 SESSION = "HEARTH_DASHBOARD_TOKEN"
 NAV = [
+    ("today", "/today", "Today", "t"),
     ("chat", "/", "Chat", "c"),
     ("overview", "/overview", "Overview", "o"),
     ("approvals", "/approvals", "Approvals", "a"),
@@ -51,9 +54,16 @@ NAV = [
     ("jobs", "/jobs", "Jobs", "j"),
     ("evals", "/evals", "Evals", "e"),
     ("audit", "/audit", "Audit", "u"),
-    ("settings", "/settings", "Settings", "t"),
+    ("settings", "/settings", "Settings", ","),
     ("docs", "/docs", "Docs", "d"),
 ]
+GROUPS = [
+    ("Assistant", ("today", "chat", "search")),
+    ("Work", ("approvals", "jobs")),
+    ("Insight", ("overview", "models", "evals", "audit")),
+    ("Hearth", ("settings", "docs")),
+]
+DESK = "@desk"  # stands for mail and calendar in the chat's Sources menu
 
 
 class File(BaseModel):
@@ -92,6 +102,11 @@ def ago(ts: float) -> str:
     return "just now"
 
 
+def dayname(ts: float) -> str:
+    days = (date.fromtimestamp(ts) - date.today()).days
+    return {-1: "Yesterday", 0: "Today", 1: "Tomorrow"}.get(days) or f"{date.fromtimestamp(ts):%a %-d %b}"
+
+
 def templates() -> Environment:
     env = Environment(
         loader=FileSystemLoader(HERE / "templates"), autoescape=True, trim_blocks=True, lstrip_blocks=True
@@ -104,6 +119,9 @@ def templates() -> Environment:
         "pretty": lambda x: json.dumps(x, indent=1, ensure_ascii=False),
         "markdown": lambda t: Markup(render.answer_html(t)),
         "short": short,
+        "clock": lambda ts: time.strftime("%H:%M", time.localtime(ts)),
+        "dayname": dayname,
+        "message": write.message_link,
         "name": lambda mid: mid.split("/", 1)[-1],
     }
     return env
@@ -157,6 +175,24 @@ def build(s: Session, body: Send) -> tuple[Question, list[str]]:
     return q, sources
 
 
+def about_desk(s: Session, question: str) -> list[tuple[str, int, str]]:
+    d = desk.Desk(s)
+    try:
+        return d.search(question)
+    finally:
+        d.close()
+
+
+def schedule(day: think.Day) -> list[tuple[str, float, Any]]:
+    """Events and free time in one list, by start."""
+    out: list[tuple[str, float, Any]] = [("event", e.start, e) for e in day.events]
+    for a, b in day.free:
+        minutes = int((b - a).total_seconds() // 60)
+        parts = [f"{minutes // 60} h" if minutes >= 60 else "", f"{minutes % 60} min" if minutes % 60 else ""]
+        out.append(("free", a.timestamp(), " ".join(p for p in parts if p)))
+    return sorted(out, key=lambda x: x[1])
+
+
 async def stream(body: Send, hub: Daemon):
     """Answer as server sent events. Closing the page stops the model."""
     hub.active += 1
@@ -167,17 +203,20 @@ async def stream(body: Send, hub: Daemon):
         q, sources = build(s, body)
         if body.folder:
             if body.tier != Tier.private:
-                raise Refuse("questions about an indexed folder are always private")
-            hits = await s.search_docs(Path(body.folder), body.prompt)
+                raise Refuse("questions about your files, mail and calendar are always private")
+            if body.folder == DESK:
+                hits = about_desk(s, body.prompt)
+            else:
+                hits = await s.search_docs(Path(body.folder), body.prompt)
             if not hits:
-                raise Refuse("nothing found in that folder")
+                raise Refuse("nothing found in " + ("your mail and calendar" if body.folder == DESK else "that folder"))
             q = q.model_copy(
                 update={
                     "context": "\n\n".join(c for c in (q.context, as_context(hits)) if c),
                     "prompt": q.prompt + CITE,
                 }
             )
-            sources += dict.fromkeys(f"{path}:{line}" for path, line, _ in hits)
+            sources += dict.fromkeys(path if body.folder == DESK else f"{path}:{line}" for path, line, _ in hits)
         yield sse("start", {"sources": sources})
         before = s.store.db.execute("SELECT coalesce(max(id),0) FROM answers").fetchone()[0]
         says: list[str] = []
@@ -209,6 +248,7 @@ def live(s: Session) -> dict:
     counts = dict(s.store.db.execute("SELECT status,count(*) FROM jobs GROUP BY status"))
     return {
         "approvals": len(inbox.waiting(s.store)),
+        "due": len(reminders.due(s.store, datetime.now())),
         "running": counts.get("running", 0),
         "queued": counts.get("queued", 0),
         "failed": counts.get("failed", 0),
@@ -224,7 +264,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
     def page(name: str, s: Session, status: int = 200, /, **ctx: Any) -> HTMLResponse:
         hub.last_use = time.time()
         html = env.get_template(f"{name}.html").render(
-            nav=NAV, page=name, csrf=auth.csrf, v=version, live=live(s), notice=s.billing_notice(), **ctx
+            nav=NAV, groups=GROUPS, page=name, csrf=auth.csrf, v=version, live=live(s), notice=s.billing_notice(), **ctx
         )
         return HTMLResponse(html, status)
 
@@ -251,9 +291,112 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
         if not auth.redeem(code):
             return PlainTextResponse("This link was used or is too old. In a terminal, run: ask dashboard", 401)
         auth.logins.times.clear()
-        r = RedirectResponse("/", 303)
+        r = RedirectResponse("/today", 303)
         r.set_cookie(COOKIE, auth.token, max_age=30 * 86400, httponly=True, samesite="strict", path="/")
         return r
+
+    # Assistant
+
+    @app.get("/today")
+    async def today():
+        with opened() as s:
+            d, now = desk.Desk(s), datetime.now()
+            try:
+                v = write.view(s, d, now)
+            finally:
+                d.close()
+            what = WHAT.format(days=desk.settings(s)["mail_days"])
+            return page("today", s, plan=schedule(v["day"]), how=write.HOW, what=what, **v)
+
+    @app.post("/today/draft")
+    async def draft(request: Request):
+        f = await form(request)
+        with opened() as s:
+            d = desk.Desk(s)
+            m = next((m for m in d.mails() if m.id == f.get("id")), None)
+            d.close()
+            if not m or f.get("how", "yes") not in write.HOW:
+                raise HTTPException(404, "that mail is gone, reload the page")
+            try:
+                text = await write.draft(s, m, f.get("how", "yes"), f.get("words", ""))
+            except ProviderError as e:
+                return page("draft", s, error=str(e))
+            to = think.answer_to(m)
+            return page("draft", s, text=text, to=to, link=write.mailto(m, text), careful=think.careful(m))
+
+    @app.post("/today/remind")
+    async def remind(request: Request):
+        f = await form(request)
+        if not (text := f.get("text", "").strip()):
+            return back("/today", "Write what to remember first.")
+        try:
+            due = datetime.fromtimestamp(float(f["due"])) if f.get("due") else None
+        except (ValueError, OverflowError, OSError):
+            raise HTTPException(422, "that date is not valid") from None
+        with opened() as s:
+            now = datetime.now()
+            rid = reminders.add(s.store, text, now, due)
+            r = next(x for x in reminders.open_(s.store) if x["id"] == rid)
+        said = f"{dayname(r['due'])} {datetime.fromtimestamp(r['due']):%H:%M}" if r["due"] else "without a date"
+        return back("/today", f"Added, {said}.")
+
+    @app.post("/today/hide")
+    async def hide(request: Request):
+        f = await form(request)
+        with opened() as s:
+            d = desk.Desk(s)
+            d.put("hidden", [*d.get("hidden", []), f.get("id", "")][-500:])
+            d.close()
+        return back("/today", "Hidden. The mail itself is unchanged.")
+
+    @app.get("/today/reminder/{rid}.ics")
+    async def ics(rid: int):
+        with opened() as s:
+            r = next((x for x in reminders.open_(s.store) if x["id"] == rid), None)
+        if not r:
+            raise HTTPException(404, "no such reminder")
+        head = {"Content-Disposition": 'attachment; filename="reminder.ics"'}
+        return PlainTextResponse(reminders.ics(r), headers=head, media_type="text/calendar")
+
+    @app.post("/today/reminder/{rid}/{action}")
+    async def reminder(rid: int, action: str):
+        if action not in ("done", "snooze"):
+            raise HTTPException(404)
+        with opened() as s:
+            (reminders.done if action == "done" else reminders.snooze)(s.store, rid, datetime.now())
+        return back("/today", "Done." if action == "done" else "Moved to tomorrow, 09:00.")
+
+    @app.post("/today/{action}")
+    async def assistant(action: str):
+        def read(ask: bool) -> str:
+            with opened() as own:  # its own session, since this runs in a thread
+                return desk.refresh(own, ask)
+
+        with opened() as s:
+            d = desk.Desk(s)
+            try:
+                if action == "sample":
+                    if desk.settings(s)["enabled"]:
+                        return back("/today", "Your own mail is connected, so there is no sample.")
+                    sample.fill(d, datetime.now())
+                elif action == "clear" and d.get("sample"):
+                    desk.clear(d)
+                elif action == "connect":
+                    switch(s, True)
+                elif action == "off":
+                    d.close()
+                    switch(s, False)
+                    return back("/settings", "Disconnected. The copy of your mail and calendar is deleted.")
+                elif action != "refresh":
+                    raise HTTPException(404)
+            except (ProviderError, ValueError, OSError) as e:
+                return back("/today", str(e))
+            finally:
+                d.close()
+        said = ""
+        if action in ("connect", "refresh"):
+            said = await asyncio.to_thread(read, action == "connect") or "Your mail and calendar are up to date."
+        return back("/today", said)
 
     # Chat
 
@@ -291,6 +434,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 tier=turns[-1]["tier"] if turns else s.default.value,
                 recent=recent,
                 folders=folders,
+                desk=desk.path().exists(),
                 projects=projects.every(s.store),
                 models=[m for m in s.allow if m.enabled],
                 spent=s.store.spent(),
@@ -546,6 +690,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 keys=sorted((k, bool(secrets.get_secret(k))) for k in keys),  # never the value
                 folder=find_config_dir(),
                 encrypted=bool(s.db_key),
+                a=desk.settings(s),
                 backups=s.backup_dir,
             )
 
@@ -569,6 +714,9 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 if not 0 <= price < 10_000:
                     raise ValueError("a price must be a positive number")
             values["overview.price_source"] = f.get("overview.price_source", "").strip()
+            if "assistant.brief_at" in f:
+                values["assistant.brief_at"] = f["assistant.brief_at"].strip()
+                values |= {k: f.get(k) == "on" for k in ("assistant.mail", "assistant.calendar", "assistant.reminders")}
             set_policy(find_config_dir() / "policy.toml", values)
         except (ValueError, OSError) as e:
             return back("/settings", f"Not saved: {e}")

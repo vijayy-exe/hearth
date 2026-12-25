@@ -9,6 +9,7 @@ from pathlib import Path
 import typer
 
 from . import cli_service as service
+from .assistant import desk
 from .config import db_path, find_config_dir, set_fields
 from .policy.engine import check
 from .secrets import delete_secret, get_secret, set_secret
@@ -113,6 +114,7 @@ def encrypt(off: bool = typer.Option(False, "--off", help="Go back to an unencry
             if get_secret(DB_KEY) != key:  # never encrypt with a key that cannot be read back
                 raise crypto.CryptoError("the Keychain did not return the key it was given")
         service.stop()  # an open dashboard would keep the database in use
+        desk.forget()  # the copy of mail is read again, encrypted
         crypto.convert(path, key if off else None, None if off else key)
         Store(path, None if off else key).audit("database decrypted" if off else "database encrypted")
     except (crypto.CryptoError, RuntimeError, *crypto.ERRORS) as e:

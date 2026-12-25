@@ -1,3 +1,4 @@
+{% from "_icons.html" import icon %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -15,9 +16,13 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <nav aria-label="Pages">
-  <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="24" height="24"> Hearth</a>
-  {% for id, url, title, key in nav %}
-  <a href="{{ url }}"{% if page == id %} aria-current="page"{% endif %} data-key="{{ key }}">{{ title }}{% if id == "approvals" %}<b class="badge" data-live="approvals"{% if not live.approvals %} hidden{% endif %}>{{ live.approvals }}</b>{% elif id == "jobs" %}<b class="badge quiet" data-live="running"{% if not live.running %} hidden{% endif %}>{{ live.running }}</b>{% endif %}</a>
+  <a class="brand" href="/today"><img src="/static/icon.svg" alt="" width="26" height="26"> Hearth</a>
+  <button type="button" class="find" id="find">Find or do <kbd>⌘K</kbd></button>
+  {% for label, ids in groups %}
+  <div class="group" role="group" aria-label="{{ label }}"><span>{{ label }}</span>
+  {% for id, url, title, key in nav if id in ids %}
+  <a href="{{ url }}"{% if page == id %} aria-current="page"{% endif %} data-key="{{ key }}">{{ icon(id) }}{{ title }}{% if id == "approvals" %}<b class="badge" data-live="approvals"{% if not live.approvals %} hidden{% endif %}>{{ live.approvals }}</b>{% elif id == "today" %}<b class="badge" data-live="due"{% if not live.due %} hidden{% endif %}>{{ live.due }}</b>{% elif id == "jobs" %}<b class="badge quiet" data-live="running"{% if not live.running %} hidden{% endif %}>{{ live.running }}</b>{% endif %}</a>
+  {% endfor %}</div>
   {% endfor %}
   <div class="foot">
     <button type="button" class="plain" id="theme">Theme: <span id="theme-name">auto</span></button>
@@ -29,8 +34,12 @@
 {% block main %}{% endblock %}
 </main>
 <div id="flash" role="status" aria-live="polite" hidden></div>
+<dialog id="palette" aria-label="Find or do">
+<input id="palette-text" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" autocomplete="off" placeholder="Go to a page, ask a question, or add a reminder">
+<ul id="palette-list" role="listbox" aria-label="Choices"></ul></dialog>
 <dialog id="help"><h2>Shortcuts</h2>
-<table>{% for id, url, title, key in nav %}<tr><td><kbd>g</kbd> <kbd>{{ key }}</kbd></td><td>{{ title }}</td></tr>{% endfor %}
+<table><tr><td><kbd>⌘</kbd> <kbd>K</kbd></td><td>Find a page, ask, or add a reminder</td></tr>
+{% for id, url, title, key in nav %}<tr><td><kbd>g</kbd> <kbd>{{ key }}</kbd></td><td>{{ title }}</td></tr>{% endfor %}
 <tr><td><kbd>/</kbd></td><td>Go to the text or search box</td></tr>
 <tr><td><kbd>⌘</kbd> <kbd>Return</kbd></td><td>Send</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Stop an answer, close a panel</td></tr></table>

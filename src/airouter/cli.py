@@ -421,7 +421,7 @@ def config():
     typer.echo(find_config_dir())
 
 
-from . import chat, cli_data, cli_paid, cli_quality, cli_service, cli_setup, cli_talk  # noqa: F401  registers the remaining commands
+from . import chat, cli_assistant, cli_data, cli_paid, cli_quality, cli_service, cli_setup, cli_talk  # noqa: F401  registers the remaining commands
 
 
 def route_args(args: list[str], interactive: bool) -> list[str]:

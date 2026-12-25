@@ -17,6 +17,9 @@ A model is out if it is not in the allowlist, is off, has a review older than 30
 take that much text, or is a cloud model whose billing check is overdue. A question about a file also removes models
 that failed the injection tests, except for plain summaries.
 
+Paid models have one more rule. They are left out unless you name one, and then only for a public question whose highest
+possible price fits in what is left of your monthly limit. If it fails, nothing else answers in its place.
+
 ## 3. The score orders the rest
 | Part | Effect |
 |---|---|

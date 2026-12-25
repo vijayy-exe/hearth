@@ -1,0 +1,114 @@
+// Hearth Assistant. Reads Mail, Calendar and Reminders for Hearth and writes them to one private file.
+// It only reads. It has no code that could send, change or delete anything, and none that uses the network.
+ObjC.import("Foundation");
+ObjC.import("EventKit");
+
+const get = (f, other) => { try { const v = f(); return v === undefined || v === null ? other : v; } catch (e) { return other; } };
+const secs = (d) => (d ? d.getTime() / 1000 : null);
+
+function person(text) {
+  const m = /^\s*"?(.*?)"?\s*<([^<>]+)>\s*$/.exec(text || "");
+  return m ? { name: m[1], address: m[2] } : { name: "", address: (text || "").trim() };
+}
+
+function readMail(app, job) {
+  if (!app.running()) return { state: "closed" };
+  const since = new Date(Date.now() - job.days * 864e5);
+  const known = new Set(job.known);
+  const items = [];
+  const newest = (list, date) => {
+    const all = list.whose({ [date]: { _greaterThan: since } })();
+    return all.map((m) => [m, get(() => m[date](), null)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, job.most);
+  };
+  for (const [m, date] of newest(app.inbox.messages, "dateReceived")) {
+    const id = String(m.id()), old = known.has(id), from = person(get(() => m.sender(), ""));
+    const heads = old ? "" : get(() => m.allHeaders(), "");
+    items.push({
+      id, mid: get(() => m.messageId(), ""), name: from.name, address: from.address,
+      reply_to: person(get(() => m.replyTo(), "")).address, to: [], subject: get(() => m.subject(), ""), ts: secs(date),
+      read: get(() => m.readStatus(), true), flagged: get(() => m.flaggedStatus(), false), replied: get(() => m.wasRepliedTo(), false),
+      bulk: /^(list-id|list-unsubscribe|precedence:\s*(bulk|list)|auto-submitted:\s*auto)/im.test(heads), sent: false,
+      text: old ? null : get(() => m.content(), "").slice(0, 4000),
+    });
+  }
+  for (const [m, date] of newest(app.sentMailbox.messages, "dateSent")) {
+    const id = "sent-" + m.id(), old = known.has(id), from = person(get(() => m.sender(), ""));
+    items.push({
+      id, mid: get(() => m.messageId(), ""), name: from.name, address: from.address, reply_to: "",
+      to: get(() => m.toRecipients().map((r) => r.address()), []), subject: get(() => m.subject(), ""), ts: secs(date),
+      read: true, flagged: false, replied: false, bulk: false, sent: true, text: old ? null : get(() => m.content(), "").slice(0, 4000),
+    });
+  }
+  return { state: "ok", items };
+}
+
+function wait(done, seconds) {
+  const end = Date.now() + seconds * 1000;
+  while (!done() && Date.now() < end) $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1));
+}
+
+// kind 0 is Calendar and 1 is Reminders. macOS asks only the first time.
+function allowed(store, kind, ask) {
+  const now = () => Number($.EKEventStore.authorizationStatusForEntityType(kind));
+  if (now() === 0 && ask) {
+    let over = false;
+    const end = () => { over = true; };
+    if (kind === 0) store.requestFullAccessToEventsWithCompletion(end);
+    else store.requestFullAccessToRemindersWithCompletion(end);
+    wait(() => over, 120);
+  }
+  return now() === 3;
+}
+
+const str = (v) => get(() => ObjC.unwrap(v), "");
+const each = (list, f) => { const out = []; for (let i = 0; i < Number(list.count); i++) { const x = f(list.objectAtIndex(i)); if (x) out.push(x); } return out; };
+
+function readCalendar(store, job) {
+  if (!allowed(store, 0, job.ask)) return { state: "denied" };
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const at = (days) => $.NSDate.dateWithTimeIntervalSince1970(today.getTime() / 1000 + days * 86400);
+  const found = store.eventsMatchingPredicate(store.predicateForEventsWithStartDateEndDateCalendars(at(-1), at(job.ahead), $()));
+  return { state: "ok", items: each(found, (e) => {
+    if (Number(e.status) === 3) return null; // cancelled
+    let declined = false;
+    const people = e.hasAttendees ? each(e.attendees, (p) => {
+      if (p.isCurrentUser) { declined = Number(p.participantStatus) === 3; return null; }
+      return { name: str(p.name), email: str(p.URL.resourceSpecifier) };
+    }) : [];
+    if (declined) return null;
+    return { id: str(e.calendarItemIdentifier) + "/" + Number(e.startDate.timeIntervalSince1970), title: str(e.title),
+      start: Number(e.startDate.timeIntervalSince1970), end: Number(e.endDate.timeIntervalSince1970), all_day: Boolean(e.isAllDay),
+      where: str(e.location), notes: str(e.notes).slice(0, 1500), calendar: str(e.calendar.title), people };
+  }) };
+}
+
+function readReminders(store, job) {
+  if (!allowed(store, 1, job.ask)) return { state: "denied" };
+  let items = null;
+  const open = store.predicateForIncompleteRemindersWithDueDateStartingEndingCalendars($(), $(), $());
+  store.fetchRemindersMatchingPredicateCompletion(open, (list) => {
+    items = each($(list), (r) => {
+      const parts = r.dueDateComponents;
+      const due = get(() => Number($.NSCalendar.currentCalendar.dateFromComponents(parts).timeIntervalSince1970), null);
+      return { id: str(r.calendarItemIdentifier), title: str(r.title), due: due || null, list: str(r.calendar.title) };
+    });
+  });
+  wait(() => items, 20);
+  return items ? { state: "ok", items: items.slice(0, 300) } : { state: "slow" };
+}
+
+function run() {
+  const args = ObjC.deepUnwrap($.NSProcessInfo.processInfo.arguments);
+  const folder = args[args.indexOf("--hearth") + 1];
+  if (!args.includes("--hearth") || !folder) return; // opened by hand, there is nothing to do
+  const job = JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError(folder + "/job.json", 4, null)));
+  const out = {}, store = $.EKEventStore.alloc.init;
+  const part = (name, read) => {
+    if (!job[name]) return;
+    try { out[name] = read(); } catch (e) { out[name] = { state: e.errorNumber === -1743 ? "denied" : "failed" }; }
+  };
+  part("calendar", () => readCalendar(store, job));
+  part("reminders", () => readReminders(store, job));
+  part("mail", () => readMail(Application("Mail"), job));
+  $(JSON.stringify(out)).writeToFileAtomicallyEncodingError(folder + "/out.json", true, 4, null);
+}

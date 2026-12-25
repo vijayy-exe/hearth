@@ -21,7 +21,7 @@ from airouter.web import guard, render
 ORIGIN = "http://127.0.0.1:8377"
 TOKEN = "t" * 64
 PAGES = ["/", "/overview", "/health", "/activity", "/approvals", "/models", "/search", "/jobs", "/evals", "/audit"]
-PAGES += ["/settings", "/docs"]
+PAGES += ["/settings", "/docs", "/today"]
 
 
 @pytest.fixture

@@ -1,7 +1,7 @@
 [project]
 name = "hearth"
-version = "1.1.0"
-description = "Hearth: local first, zero spend AI router with a terminal CLI and a dashboard"
+version = "1.2.0"
+description = "Hearth: a private AI assistant for one Mac, with local models, a terminal command and a dashboard"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

@@ -25,17 +25,17 @@
       <article class="you"><p>{{ t.q.prompt }}</p>{% if t.q.context %}<p class="dim">with {{ "{:,}".format(t.q.context|length) }} characters of attached text</p>{% endif %}</article>
       <article class="reply"><div class="body">{{ t.answer|markdown }}</div>{{ tools(t.id, t.model, t.rating) }}</article>
       {% else %}
-      <div class="empty" id="empty"><h1>Ask something</h1><p>Private questions stay on this Mac.</p></div>
+      <div class="empty" id="empty"><img src="/static/icon.svg" alt="" width="44" height="44"><h1>What can I help with?</h1><p>Private questions stay on this Mac.</p></div>
       {% endfor %}
     </div>
     <form id="ask" autocomplete="off">
       {% if not saving %}<p class="note">History is off, so each question stands alone.</p>{% endif %}
       <div id="files" class="files" hidden></div>
-      <textarea id="prompt" name="prompt" rows="3" placeholder="Message Hearth" aria-label="Message" autofocus></textarea>
+      <textarea id="prompt" name="prompt" rows="2" placeholder="Message Hearth" aria-label="Message" autofocus></textarea>
       <div class="row">
         <label>Tier <select name="tier" id="tier">{% for t in ("private", "internal", "public") %}<option{% if t == tier %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
         <label>Model <select name="model" id="model"><option value="">automatic</option>{% for m in models %}<option value="{{ m.id }}" data-kind="{{ "mac" if m.local else "paid" if m.paid else "free" }}"{% if m.paid %} data-note="Charged to your account. ${{ "%.2f"|format(spent) }} of ${{ "%.2f"|format(m.spend_limit) }} used this month."{% endif %}>{{ m.id|name }}{% if m.paid %} (paid){% endif %}</option>{% endfor %}</select></label>
-        {% if folders %}<label>Folder <select name="folder"><option value="">none</option>{% for f in folders %}<option value="{{ f }}">{{ f.split("/")[-1] }}</option>{% endfor %}</select></label>{% endif %}
+        {% if folders or desk %}<label>Sources <select name="folder"><option value="">none</option>{% if desk %}<option value="@desk">mail and calendar</option>{% endif %}{% for f in folders %}<option value="{{ f }}">{{ f.split("/")[-1] }}</option>{% endfor %}</select></label>{% endif %}
         {% if projects %}<label>Project <select name="project" id="project"><option value="">none</option>{% for p in projects %}<option data-tier="{{ p.tier.value }}">{{ p.name }}</option>{% endfor %}</select></label>{% endif %}
         <label><input type="checkbox" name="think"> Think first</label>
         <label><input type="checkbox" name="long"> Long read</label>

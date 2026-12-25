@@ -152,7 +152,15 @@ async def test_dashboard_in_a_real_browser(isolated, monkeypatch, tmp_path):
         base = f"http://127.0.0.1:{web.getsockname()[1]}"
         async with Chrome() as c:
             await c.go(d.login())
-            await c.until("document.querySelector('#prompt')")
+            await c.until("document.querySelector('.welcome')")  # the assistant, before anything is connected
+            await c.js("document.querySelector('[hx-post=\"/today/sample\"]').click()")
+            await c.until("document.querySelectorAll('.mail').length > 2")
+            await c.js("document.querySelector('#find').click()")
+            await c.js(
+                "const w=document.querySelector('#palette-text'); w.value='why is the sky blue'; w.dispatchEvent(new Event('input'))"
+            )
+            await c.js("document.querySelector('#palette-list li').click()")
+            await c.until("document.querySelector('#prompt')?.value === 'why is the sky blue'")
             await c.shot("chat-empty")
             await c.js(
                 "document.querySelector('#prompt').value='hello there'; document.querySelector('#ask').requestSubmit()"

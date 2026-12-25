@@ -7,6 +7,15 @@ semantic_cache = false            # must stay false
 [paid]
 monthly_limit = 0                 # US dollars a month for all paid models together, 0 keeps them off
 
+[assistant]                       # turn on with: ask assistant connect
+enabled = false                   # reads Mail, Calendar and Reminders on this Mac, for models on this Mac only
+mail = true
+calendar = true
+reminders = true
+mail_days = 14                    # how much recent mail to keep a copy of
+refresh_minutes = 15              # while Hearth is in use
+brief_at = "08:00"                # when to say that the daily brief is ready, blank for never
+
 [files]
 max_bytes = 1000000
 blocked = []                      # extra blocked paths, added to the built in list in fileguard.py

@@ -3,8 +3,10 @@
 Project: Hearth (folder `ai-router`, package `airouter`), CLI `ask`. Read `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/SECURITY.md` first.
 
 ## Hard rules (never break)
-1. Zero spend. A model is callable only if it is in `config/allowlist.toml`, `enabled = true`, reviewed within
-   `max_age_days`. Refuse before any network I/O. Never add billing, auto top up or paid providers.
+1. Free unless the account holder decides. A model is callable only if it is in `allowlist.toml`, `enabled = true`,
+   reviewed within `max_age_days`. Refuse before any network I/O. Paid models are Claude and OpenAI only, by the user's own
+   API key, off by default, public only, used only when named, never automatic or a fallback, and refused when the highest
+   possible price does not fit in `[paid] monthly_limit`. Never add auto top up or other paid providers.
 2. Privacy first. Default tier is private. Private content never goes to a cloud provider, including fallback.
    Free Gemini API is public only.
 3. No fallback after partial streaming or tool side effects. Max 2 fallbacks, same tier.
@@ -14,10 +16,12 @@ Project: Hearth (folder `ai-router`, package `airouter`), CLI `ask`. Read `docs/
 7. Do not build: LiteLLM proxy, semantic cache, default hedging, multi agent frameworks, a custom coding agent, unofficial
    proxies, OAuth token extraction, quota farming, cloud hosting. A web UI is allowed only as the local dashboard in
    `docs/ROADMAP_V1_1.md` Phase C, bound to 127.0.0.1. See `docs/DECISIONS.md`, 2026-12-25.
-8. Model IDs and free limits change. Verify against vendor consoles and `ollama list`; never invent IDs.
+8. The assistant only reads Mail, Calendar and Reminders, after a person connects it. `helper.js` never sends, changes or
+   deletes, and never uses the network. What it reads is private, stays in `desk.db`, and is never backed up or logged.
+9. Model IDs and free limits change. Verify against vendor consoles and `ollama list`; never invent IDs.
 
 ## Status
-All phases of `docs/ROADMAP_V1_1.md` are built. The license is MIT. `config/` holds shipped defaults: never put
+All phases of `docs/ROADMAP_V1_1.md` are built, then paid models and the assistant (1.2.0). The license is MIT. `config/` holds shipped defaults: never put
 personal dates, keys or enabled cloud models there. The account holder's settings are in `~/.config/hearth`. Tests: `make check`,
 and `uv run pytest -m live` with Ollama running. Add a test for every rule above before changing related code.
 

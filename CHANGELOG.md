@@ -2,6 +2,21 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.2.0, 2026-12-25
+
+Added
+- Today page and `ask today`: a brief, mail that needs an answer, promises, deadlines, clashes, free time and reminders
+- `ask assistant` connects Mail, Calendar and Reminders on this Mac, read only
+- Reply drafts by a local model, which open in your own mail app
+- Reminders in plain words, with repeats, a notification and a calendar file
+- Questions about mail and calendar in Chat
+- Claude and OpenAI with your own API key, off by default, with a monthly limit: `ask paid`
+- `⌘K` to find a page, ask or add a reminder
+
+Changed
+- New look for the whole dashboard, light and dark. It opens on Today
+- `--model` takes short names such as claude, gpt or qwen3.5:4b
+
 ## 1.1.0, 2026-12-25
 
 Added

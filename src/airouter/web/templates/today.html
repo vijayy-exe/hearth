@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% macro mail(m, need=None) %}
+<details class="mail"><summary>
+<span class="line"><strong>{{ m.who }}</strong><time>{{ m.ts|ago }}</time></span>
+<span class="subject">{{ m.subject or "No subject" }}</span>
+{% if need %}<small>{{ need.why|join(" · ")|capitalize }}</small>{% else %}<small>Sent to {{ m.to|join(", ") }}, no answer yet</small>{% endif %}
+{% if need and need.careful %}<small class="caution">⚠ Be careful. {{ need.careful }}.</small>{% endif %}
+</summary>
+<p class="letter">{{ (m.text|visible).strip()[:1500] }}</p>
+{% if need %}
+<form class="reply-to" hx-post="/today/draft" hx-target="next .draft" hx-swap="innerHTML" hx-disabled-elt="find button">
+<input type="hidden" name="id" value="{{ m.id }}">
+<span class="dim">Draft a reply:</span>
+{% for k, v in how.items() %}<button class="quiet" name="how" value="{{ k }}">{{ v[0] }}</button>{% endfor %}
+<input name="words" placeholder="or say it in your words" aria-label="What to say" maxlength="500">
+<p class="busy dim" role="status">Writing on this Mac. It can take half a minute…</p></form>
+<div class="draft"></div>
+{% endif %}
+<div class="row acts">{% if m|message %}<a class="button quiet" href="{{ m|message }}">Open the original</a>{% endif %}
+<form hx-post="/today/remind"><input type="hidden" name="text" value="{{ "Answer " if need else "Ask again: " }}{{ (m.who if need else m.subject)|short(80) }} tomorrow 9am"><button class="quiet">Remind me tomorrow</button></form>
+<form hx-post="/today/hide"><input type="hidden" name="id" value="{{ m.id }}"><button class="plain">Not needed</button></form></div>
+</details>
+{% endmacro %}
+{% block main %}
+<header class="hero"><div><p class="date">{{ now.strftime("%A, %-d %B") }}</p>
+<h1>Good {{ "morning" if now.hour < 12 else "afternoon" if now.hour < 18 else "evening" }}</h1></div>
+{% if connected %}<div class="row"><span class="dim">{% if refreshed %}Read {{ refreshed|ago }}{% else %}Not read yet{% endif %}</span><form hx-post="/today/refresh" hx-disabled-elt="find button"><button class="quiet">Read again</button></form></div>{% endif %}</header>
+{% if sample %}<p class="note"><strong>Sample data.</strong> These people and mails are made up. <button class="plain" hx-post="/today/clear">Clear it</button>{% if not connected %}<button class="plain" hx-post="/today/connect" hx-confirm="{{ what }}">Connect my own</button>{% endif %}</p>{% endif %}
+{% for k, v in problems.items() %}<p class="note warn">⚠ {{ k|capitalize }}: {{ v }}</p>{% endfor %}
+{% if connected or sample %}
+<p class="brief">{{ brief }}</p>
+{% endif %}
+<div class="today">
+<div>
+{% if not connected and not sample %}
+<section class="card welcome"><h2>Let Hearth plan your day</h2>
+<p>See which mails wait for your answer, what you promised, where meetings clash, and what to read before each one. Get a reply drafted for you to edit and send.</p>
+<ul><li>Your mail and calendar are read on this Mac, by models on this Mac.</li><li>Hearth cannot send, change or delete anything in them.</li><li>macOS asks you before each app, and you can turn it off at any time.</li></ul>
+<div class="row"><button hx-post="/today/connect" hx-confirm="{{ what }}" hx-disabled-elt="this" hx-indicator="#connecting">Connect Mail and Calendar</button><button class="quiet" hx-post="/today/sample">See a sample day</button></div>
+<p class="busy dim" id="connecting" role="status">Answer the questions macOS shows now, and keep the Mail app open…</p></section>
+{% else %}
+<section class="card"><h2>Needs you <span class="count">{{ needs|length }}</span></h2>
+{% for n in needs %}{{ mail(n.mail, n) }}{% else %}<p class="dim">Nobody is waiting for an answer.</p>{% endfor %}
+{% if quiet %}<p class="dim left-out">{{ quiet }} unread newsletter{{ "s" if quiet != 1 }} and notices are left out.</p>{% endif %}</section>
+<section class="card"><h2>Promises and deadlines</h2>
+{% for d in deadlines %}<div class="promise"><time>{{ d.due.timestamp()|dayname }}{% if d.timed %}<br>{{ d.due.timestamp()|clock }}{% endif %}</time>
+<div><small>{% if d.mine %}You told {{ d.mail.to|join(", ") }}{% else %}{{ d.mail.who }} asked{% endif %}</small><p>“{{ d.quote|visible|short(220) }}”</p></div>
+<form hx-post="/today/remind"><input type="hidden" name="text" value="{{ d.quote|short(200) }}"><input type="hidden" name="due" value="{{ d.due.timestamp() }}"><button class="quiet">Remind me</button></form></div>
+{% else %}<p class="dim">No dates found in recent mail.</p>{% endfor %}</section>
+{% if waiting %}<section class="card"><h2>Waiting on others</h2>{% for m in waiting %}{{ mail(m) }}{% endfor %}</section>{% endif %}
+{% endif %}
+</div>
+<div>
+{% if connected or sample %}
+<section class="card"><h2>Schedule</h2>
+{% for e in day.all_day %}<p class="allday">{{ e.title }} <span class="dim">all day</span></p>{% endfor %}
+<ol class="plan">
+{% for kind, start, x in plan %}
+{% if kind == "free" %}<li class="free"><time>{{ start|clock }}</time><span>{{ x }} free</span></li>
+{% else %}<li{% if x.end < now.timestamp() %} class="past"{% elif x.start <= now.timestamp() %} class="now"{% endif %}><time>{{ x.start|clock }}<br><span class="dim">{{ x.end|clock }}</span></time><div><strong>{{ x.title }}</strong>{% if x.start <= now.timestamp() < x.end %} <span class="chip">now</span>{% endif %}
+{% if x.where %}<br><small class="dim">{{ x.where }}</small>{% endif %}
+{% for a, b in day.clashes if x.title in (a, b) %}<br><small class="caution">⚠ Overlaps with {{ b if x.title == a else a }}</small>{% endfor %}
+{% if day.read_first.get(x.id) %}<br><small class="dim">Read first: {% for m in day.read_first[x.id] %}{% if m|message %}<a href="{{ m|message }}">{{ m.subject|short(50) }}</a>{% else %}{{ m.subject|short(50) }}{% endif %}{{ ", " if not loop.last }}{% endfor %}</small>{% endif %}</div></li>{% endif %}
+{% else %}<li class="dim">Nothing planned today.</li>{% endfor %}</ol>
+{% if next %}<h3>Coming up</h3><table>{% for e in next %}<tr><td class="dim">{{ e.start|dayname }}{% if not e.all_day %} {{ e.start|clock }}{% endif %}</td><td>{{ e.title }}</td></tr>{% endfor %}</table>{% endif %}</section>
+{% endif %}
+<section class="card"><h2>Reminders</h2>
+<form hx-post="/today/remind" class="add"><input name="text" required maxlength="300" placeholder="Call Ravi tomorrow 5pm" aria-label="New reminder" autocomplete="off"><button>Add</button></form>
+<ul class="todo">{% for r in reminders %}<li{% if r.due and r.due < now.timestamp() %} class="late"{% endif %}><form hx-post="/today/reminder/{{ r.id }}/done"><button class="tick" aria-label="Done: {{ r.text }}"></button></form>
+<div>{{ r.text }}<br><small class="dim">{% if r.due %}{{ r.due|dayname }} {{ r.due|clock }}{% if r.every %}, every {{ r.every }}{% endif %}{% else %}No date{% endif %}</small></div>
+<div class="acts">{% if r.due %}<button class="plain" hx-post="/today/reminder/{{ r.id }}/snooze">Tomorrow</button><a class="button plain" href="/today/reminder/{{ r.id }}.ics" download>Calendar</a>{% endif %}</div></li>
+{% endfor %}{% for t in todos %}<li><span class="tick apple" aria-hidden="true"></span><div>{{ t.title }}<br><small class="dim">{{ t.due|dayname }}, Apple Reminders{% if t.list %}, {{ t.list }}{% endif %}</small></div></li>{% endfor %}
+{% if not reminders and not todos %}<li class="dim">Write it the way you would say it. Try “water the plants every Monday 8am”.</li>{% endif %}</ul></section>
+</div></div>
+{% endblock %}

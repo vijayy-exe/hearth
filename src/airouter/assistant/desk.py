@@ -1,0 +1,194 @@
+"""A private copy of recent mail and events, in its own file. It is never backed up, since it can be read again."""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import math
+import os
+import re
+import time
+from collections import Counter
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
+
+from ..config import data_dir
+from ..session import Session
+from ..store import crypto
+from . import connect
+from .model import Event, Mail, Todo
+
+KINDS: dict[str, type[BaseModel]] = {"mail": Mail, "calendar": Event, "reminders": Todo}
+DEFAULTS = {"enabled": False, "mail": True, "calendar": True, "reminders": True, "brief_at": "08:00"}
+DEFAULTS |= {"mail_days": 14, "refresh_minutes": 15}
+AHEAD = 14
+MOST = 80
+STATES = {
+    "closed": "Mail is not open, so new mail is not seen yet.",
+    "denied": "macOS has not allowed this. Open System Settings, Privacy & Security, and allow Hearth Assistant.",
+    "slow": "It took too long to answer.",
+    "failed": "It could not be read.",
+}
+
+
+def path():
+    return data_dir() / "desk.db"
+
+
+def forget() -> None:
+    for end in ("", "-wal", "-shm", "-journal"):
+        path().with_name(path().name + end).unlink(missing_ok=True)
+
+
+def settings(s: Session) -> dict[str, Any]:
+    return {**DEFAULTS, **s.policy.get("assistant", {})}
+
+
+class Desk:
+    def __init__(self, s: Session):
+        p = path()
+        p.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if p.exists() and p.stat().st_size and crypto.is_encrypted(p) != bool(s.db_key):
+            forget()  # the main database was encrypted or decrypted since
+        try:
+            self._open(p, s.db_key)
+        except (crypto.CryptoError, *crypto.ERRORS) as e:
+            if isinstance(e, crypto.LOCKED):
+                raise
+            forget()
+            self._open(p, s.db_key)
+
+    def _open(self, p, key: str | None) -> None:
+        old = os.umask(0o077)
+        try:
+            self.db = crypto.connect(p, key)
+            self.db.execute("PRAGMA secure_delete=ON")
+            self.db.execute("CREATE TABLE IF NOT EXISTS items(kind TEXT, id TEXT, body TEXT, PRIMARY KEY(kind,id))")
+            self.db.execute("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT)")
+            self.db.commit()
+        finally:
+            os.umask(old)
+
+    def close(self) -> None:
+        self.db.close()
+
+    def get(self, key: str, other: Any = None) -> Any:
+        row = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return json.loads(row[0]) if row else other
+
+    def put(self, key: str, value: Any) -> None:
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (key, json.dumps(value)))
+        self.db.commit()
+
+    def _items(self, kind: str) -> list[dict]:
+        return [json.loads(r[0]) for r in self.db.execute("SELECT body FROM items WHERE kind=?", (kind,))]
+
+    def every_mail(self) -> list[Mail]:
+        return [Mail.model_validate(x) for x in self._items("mail")]
+
+    def mails(self) -> list[Mail]:
+        return [m for m in self.every_mail() if not m.sent]
+
+    def sent(self) -> list[Mail]:
+        return [m for m in self.every_mail() if m.sent]
+
+    def events(self) -> list[Event]:
+        return [Event.model_validate(x) for x in self._items("calendar")]
+
+    def todos(self) -> list[Todo]:
+        return [Todo.model_validate(x) for x in self._items("reminders")]
+
+    def fill(self, got: dict) -> None:
+        """Take in what the helper read. A part that could not be read keeps its last good copy."""
+        problems = {}
+        for kind, shape in KINDS.items():
+            part = got.get(kind)
+            if not isinstance(part, dict):
+                continue
+            if part.get("state") != "ok":
+                problems[kind] = STATES.get(str(part.get("state")), STATES["failed"])
+                continue
+            old = {x["id"]: x.get("text", "") for x in self._items(kind)}
+            rows = {}
+            for raw in part.get("items", []):
+                if isinstance(raw, dict) and raw.get("text", "") is None:
+                    raw = {**raw, "text": old.get(str(raw.get("id")), "")}
+                    if was := next((x for x in self._items(kind) if x["id"] == str(raw.get("id"))), None):
+                        raw["bulk"] = was.get("bulk", False)
+                try:
+                    item = shape.model_validate(raw)
+                except ValidationError:
+                    continue
+                rows[item.id] = item.model_dump_json()  # type: ignore[attr-defined]
+            self.db.execute("DELETE FROM items WHERE kind=?", (kind,))
+            self.db.executemany("INSERT INTO items VALUES(?,?,?)", [(kind, i, b) for i, b in rows.items()])
+        self.db.commit()
+        self.put("problems", problems)
+        self.put("refreshed", time.time())
+
+    def search(self, question: str, k: int = 6) -> list[tuple[str, int, str]]:
+        """Mail and events that share the rarest words with the question, as (label, line, text)."""
+        docs = [
+            (
+                f"{'mail to ' + ', '.join(m.to) if m.sent else 'mail from ' + m.who}, {day(m.ts)}",
+                f"Subject: {m.subject}\nFrom: {m.name} {m.address}\n{m.text}",
+                m.ts,
+            )
+            for m in self.every_mail()
+        ]
+        for e in self.events():
+            people = ", ".join(str(p.get("name") or p.get("email", "")) for p in e.people)
+            hour = (
+                "all day"
+                if e.all_day
+                else f"{datetime.fromtimestamp(e.start):%H:%M} to {datetime.fromtimestamp(e.end):%H:%M}"
+            )
+            text = f"Event: {e.title}\nWhen: {day(e.start)}, {hour}\nWhere: {e.where}\nWith: {people}\n{e.notes}"
+            docs.append((f"calendar, {day(e.start)}", text, e.start))
+        words = {w for w in re.findall(r"\w{2,}", question.lower())}
+        bags = [set(re.findall(r"\w{2,}", (a + " " + b).lower())) for a, b, _ in docs]
+        seen = Counter(w for bag in bags for w in bag)
+        scored = [
+            (sum(math.log(1 + len(docs) / seen[w]) for w in words & bag), ts, label, text)
+            for bag, (label, text, ts) in zip(bags, docs, strict=True)
+        ]
+        best = sorted((x for x in scored if x[0] > 0), reverse=True)[:k]
+        return [(label.replace("]", " "), 1, text[:2500]) for _, _, label, text in best]
+
+
+def day(ts: float) -> str:
+    return f"{datetime.fromtimestamp(ts):%a %d %b}"
+
+
+def refresh(s: Session, ask: bool = False) -> str:
+    """Read Mail, Calendar and Reminders again. Returns a problem in plain words, or nothing."""
+    cfg = settings(s)
+    if not cfg["enabled"]:
+        return "not connected"
+    data_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (data_dir() / "desk.lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return "already reading, try again in a moment"
+        d = Desk(s)
+        try:
+            if d.get("sample"):
+                clear(d)
+            job: dict[str, Any] = {k: bool(cfg[k]) for k in KINDS}
+            job |= {"days": int(cfg["mail_days"]), "ahead": AHEAD, "most": MOST, "ask": ask}
+            job["known"] = [m.id for m in d.every_mail()]
+            d.fill(connect.run(job, 300 if ask else 90))
+            return ""
+        except connect.HelperError as e:
+            return str(e)
+        finally:
+            d.close()
+
+
+def clear(d: Desk) -> None:
+    d.db.execute("DELETE FROM items")
+    d.db.execute("DELETE FROM meta")
+    d.db.commit()

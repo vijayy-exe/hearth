@@ -15,7 +15,16 @@ Run `ask doctor` first. It names each problem and the command that fixes it. Thi
 | **encryption** | A note, not a problem. `ask encrypt` turns it on |
 | **backups** | None in three days. `ask backup now`, and check that the disk is not full |
 | **daemon** | A note. Without it answers come from the terminal process. `ask daemon logs` shows why it stopped |
+| **assistant** | An app was not read, often since macOS has not allowed it. See the next section |
 | **background jobs** | A note. Local jobs wait below 25 percent battery or when the Mac is hot |
+
+## Assistant and paid models
+- **"macOS has not allowed this":** open System Settings, Privacy & Security. Allow Hearth Assistant under Calendars and
+  Reminders, and under Automation for Mail. Then press Read again.
+- **No new mail:** open the Mail app. Hearth does not open it for you.
+- **A paid model is refused over the limit:** see `ask paid`. An answer that broke off counts at its highest price, since
+  its real bill is unknown. The count starts again each month, in UTC.
+- **"the API key was refused":** save it again with `ask set-key ANTHROPIC_API_KEY` or `ask set-key OPENAI_API_KEY`.
 
 ## Other things
 - **The dashboard says Signed out.** Run `ask dashboard`. Its link works once, for a minute.

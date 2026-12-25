@@ -1,0 +1,4 @@
+{% if error %}<p class="error">{{ error }}</p>{% else %}
+<label>Draft to {{ to }}. Read it before you send it.<textarea rows="7" class="draft-text">{{ text }}</textarea></label>
+{% if careful %}<p class="caution">⚠ Be careful. {{ careful }}. This draft goes to {{ to }}.</p>{% endif %}
+<div class="row"><a class="button open-draft" href="{{ link }}">Open in my mail app</a><button type="button" class="quiet" data-copy>Copy</button><small class="dim">Nothing is sent until you press Send there.</small></div>{% endif %}

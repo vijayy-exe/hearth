@@ -7,8 +7,8 @@
 
 <h3>Your own AI, kept at home.</h3>
 
-<p>A private AI assistant for one Mac. It answers with models that run on the Mac,<br>
-shows why it chose each one, and never uses a paid model.</p>
+<p>A private AI assistant for one Mac. It plans your day from your mail and calendar,<br>
+answers with models that run on the Mac, and shows its reasons.</p>
 
 <p>
 <a href="https://github.com/vijayy-exe/hearth/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/vijayy-exe/hearth/actions/workflows/ci.yml/badge.svg"></a>
@@ -19,13 +19,14 @@ shows why it chose each one, and never uses a paid model.</p>
 
 <p>
 <a href="#quick-start">Quick start</a> ·
+<a href="#your-day">Your day</a> ·
 <a href="#how-it-picks-a-model">How it works</a> ·
 <a href="#use-it-from-a-terminal">Terminal</a> ·
 <a href="docs/PRIVACY.md">Privacy</a> ·
 <a href="docs/TROUBLESHOOTING.md">Help</a>
 </p>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/chat-dark.png"><img alt="The Hearth chat page, with a panel that explains why the model was chosen" src=".github/images/chat-light.png" width="100%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/today-dark.png"><img alt="The Today page with made up sample data: a brief, mail that needs an answer, and the schedule" src=".github/images/today-light.png" width="100%"></picture>
 
 </div>
 <!-- /github -->
@@ -35,7 +36,8 @@ shows why it chose each one, and never uses a paid model.</p>
 | Hearth is | In practice |
 |---|---|
 | 🏠 **Private by default** | Private questions are answered on this Mac only, also when a model fails. |
-| 🪙 **Zero spend** | Only models on a reviewed list can be called. Free cloud models are optional and ship switched off. |
+| ☀️ **Plans your day** | Finds mail that needs you, promises, deadlines and clashes. It reads Mail and Calendar and cannot send or change anything. |
+| 🪙 **Free unless you decide** | Only models on a reviewed list can be called. Claude and OpenAI work with your own key, by name only, up to a monthly limit you set. |
 | 🔍 **Shows its reasons** | Every answer can tell you which model gave it, and why, factor by factor. |
 | ✋ **Asks before it acts** | File changes and commands wait for your approval of the exact text. |
 | 📏 **Measures itself** | Built in tests, thumbs and flags show which model does what well, and move the ranking. |
@@ -43,6 +45,9 @@ shows why it chose each one, and never uses a paid model.</p>
 
 <!-- github -->
 <table>
+<tr>
+<td colspan="2"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/chat-dark.png"><img alt="The chat page, with a panel that explains why the model was chosen" src=".github/images/chat-light.png" width="100%"></picture></td>
+</tr>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/compare-dark.png"><img alt="Two local models answering the same question side by side" src=".github/images/compare-light.png" width="100%"></picture></td>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/overview-dark.png"><img alt="The overview page with requests, tokens and answer times" src=".github/images/overview-light.png" width="100%"></picture></td>
@@ -69,6 +74,18 @@ ask dashboard     # or: ask "what is a hash table"
 If something is wrong, `ask doctor` says how to fix it. Without installing, double click `Hearth.command`, or put
 `uv run` before each command below.
 
+## Your day
+Open Today and press Connect, or see a sample day first. Everything on the page says where it comes from.
+
+```bash
+ask today                           # meetings, mail that needs you, promises, reminders
+ask remind call Ravi tomorrow 5pm   # or "water the plants every Monday 8am"
+ask assistant connect               # macOS asks you too. Undo with: ask assistant off
+```
+
+Mail and calendar are read on this Mac, by rules and models on this Mac. A reply draft opens in your own mail app and is
+sent only when you press Send there. See [the assistant](docs/ASSISTANT.md).
+
 ## How it picks a model
 Each question has a tier that says where its text may go. Rules remove models first, then a score orders the rest.
 
@@ -78,6 +95,8 @@ flowchart LR
     Q([Your question]) --> T{Tier}
     T -->|private, the default| L[Models on this Mac]
     T -->|public| C[Free cloud models you turned on]
+    T -->|public, and you name it| P[Claude or OpenAI, up to your limit]
+    P --> A
     C -. if they fail .-> L
     L --> A([Answer, with its reasons])
     C --> A
@@ -90,8 +109,8 @@ There is no arrow from private to the cloud. A question never changes tier by it
 answer has started. The full rules are in [how routing works](docs/HOW_ROUTING_WORKS.md).
 
 ## Use it in a browser
-`ask dashboard` opens a local page for chat, approvals, usage, models, search, jobs and settings. It is served
-from this Mac only. Press `?` there for shortcuts.
+`ask dashboard` opens a local page for your day, chat, approvals, usage, models, search, jobs and settings. It is served
+from this Mac only. Press `⌘K` to find a page, ask or add a reminder, and `?` for shortcuts.
 
 ## Use it from a terminal
 ```bash
@@ -178,6 +197,25 @@ last billing check, shown by `ask billing`. `ask init` guides you, or by hand:
 3. In `~/.config/hearth/allowlist.toml` set `enabled = true` and `daily_limit` for that model, then run `ask billing confirm`.
 4. Ask with `--public`. Cloud models answer public questions first and local models are the
    backup. Set `public_order = "local_first"` in `~/.config/hearth/policy.toml` to reverse that.
+
+## Use Claude or OpenAI with your own account (optional)
+This costs money at the vendor, so it is off until you turn it on. You need an API key. A Claude or ChatGPT subscription
+is a different thing, and Hearth does not use its login.
+
+```bash
+ask paid                            # models, prices, and what you spent this month
+ask paid on claude                  # asks for your key, a monthly limit and a yes. Also: gpt, sonnet, haiku, sol, luna
+ask "question" --public --model claude
+ask paid limit 5                    # US dollars a month for all of them together
+ask paid off claude
+```
+
+In the browser, choose the public tier and pick the model in the Model menu. A paid model is never chosen for you, never
+used as a backup and never sees private text. Before each question Hearth sets aside the most it could cost and refuses
+if that does not fit in the limit. It counts on this Mac only, so also set a limit in the vendor's console. Prices were
+read from [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) and
+[OpenAI](https://developers.openai.com/api/docs/pricing) on 2026-12-25 and need your check every 30 days. This was
+tested with a fake server and never with a paid account.
 
 ## Limits
 - Local models of this size make mistakes. Check anything that matters.

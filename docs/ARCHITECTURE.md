@@ -12,7 +12,7 @@ ask or hearth CLI, and the dashboard on 127.0.0.1
         │
 Policy engine
   ├─ privacy tier: private / internal / public
-  ├─ zero spend model allowlist with review dates
+  ├─ model allowlist with review dates
   ├─ quota, cooldown and fallback rules
   └─ approvals for writes, shell and external sends
         │
@@ -54,6 +54,15 @@ the daemon is older than the code, it stops and the client answers by itself. A 
 only before the question is sent, never after. The daemon can answer, report health and stop. It cannot run commands,
 write files or approve. Every 20 seconds it starts a worker for due jobs and makes the daily backup. It exits after 15
 quiet minutes. With the launchd agent, macOS opens the socket and starts it on use, at login, hourly and after a crash.
+
+## Assistant
+`assistant/helper.js` becomes a small signed app that reads Mail by Apple events and Calendar and Reminders by EventKit.
+`desk.py` keeps the copy, `think.py` finds what matters and writes the brief with rules, `write.py` asks a local model for
+reply drafts, `when.py` reads dates, and `reminders.py` keeps Hearth's own reminders. `tick` runs in the daemon.
+
+## Paid models
+`providers/anthropic.py` uses the official SDK. OpenAI goes through `openai_compat.py`. The router reserves the highest
+possible price in the `spend` table in one locked step, then replaces it with the real price from the usage report.
 
 ## Speed rules
 Stream everything; pooled async httpx; keep one large local model warm; parallel context building;

@@ -59,10 +59,62 @@ document.addEventListener("pointermove", (e) => {
   tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px";
 });
 
+// Reply drafts: the link always carries the text as edited
+document.addEventListener("input", (e) => {
+  if (!e.target.matches(".draft-text")) return;
+  const a = $(".open-draft", e.target.closest(".draft"));
+  a.href = a.href.replace(/&body=.*$/, "&body=" + encodeURIComponent(e.target.value));
+});
+document.addEventListener("click", async (e) => {
+  if (!e.target.matches("[data-copy]")) return;
+  await navigator.clipboard.writeText($(".draft-text", e.target.closest(".draft")).value);
+  flash("Copied");
+});
+
+// Find or do
+const palette = $("#palette"), words = $("#palette-text"), choices = $("#palette-list");
+let at = 0;
+function offers() {
+  const text = words.value.trim(), low = text.toLowerCase();
+  const pages = [...document.querySelectorAll("nav a[data-key]")].map((a) => ({ name: a.lastChild.nodeType === 3 ? a.lastChild.data.trim() : a.childNodes[1].data.trim(), go: () => { location.href = a.href; } }));
+  const hits = pages.filter((p) => p.name.toLowerCase().includes(low));
+  if (!text) return hits;
+  return [...hits,
+    { name: `Ask: ${text}`, go: () => { sessionStorage.setItem("ask", text); location.href = "/"; } },
+    { name: `Remind me: ${text}`, go: async () => {
+      const r = await post("/today/remind", new URLSearchParams({ text }));
+      flash(JSON.parse(r.headers.get("HX-Trigger") || "{}").flash || "That did not work.");
+      if ($("#main").dataset.page === "today") setTimeout(() => location.reload(), 900);
+    } }];
+}
+function showOffers() {
+  const all = offers();
+  at = Math.max(0, Math.min(at, all.length - 1));
+  choices.replaceChildren(...all.map((x, i) => {
+    const li = document.createElement("li");
+    li.id = "offer-" + i; li.role = "option"; li.textContent = x.name;
+    li.setAttribute("aria-selected", String(i === at));
+    li.onclick = () => { palette.close(); x.go(); };
+    return li;
+  }));
+  words.setAttribute("aria-activedescendant", "offer-" + at);
+  choices.children[at]?.scrollIntoView({ block: "nearest" });
+}
+function openPalette() { words.value = ""; at = 0; showOffers(); palette.showModal(); words.focus(); }
+$("#find").onclick = openPalette;
+words.oninput = () => { at = 0; showOffers(); };
+words.onkeydown = (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); at += e.key === "ArrowDown" ? 1 : -1; showOffers(); }
+  else if (e.key === "Enter") { e.preventDefault(); choices.children[at]?.click(); }
+};
+palette.onclick = (e) => { if (e.target === palette) palette.close(); };
+
 // Shortcuts
 let g = 0;
 $("#keys").onclick = () => $("#help").showModal();
 document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (palette.open) palette.close(); else openPalette(); return; }
+  if (palette.open) return;
   const typing = e.target.matches("input, textarea, select");
   if (e.key === "Escape") {
     if (chat?.stop) chat.stop.abort();
@@ -103,6 +155,7 @@ if (chat) {
     if (t && !chat.locked) { tier.value = t; showTier(); }
   });
   log.scrollTop = log.scrollHeight;
+  if (sessionStorage.getItem("ask")) { prompt.value = sessionStorage.getItem("ask"); sessionStorage.removeItem("ask"); }
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
   const showFiles = () => {

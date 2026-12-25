@@ -8,6 +8,7 @@ import time
 from pydantic import BaseModel
 
 from . import client, jobs, secrets
+from .assistant import desk
 from .config import db_path
 from .policy.engine import check
 from .providers.base import ProviderError
@@ -84,5 +85,10 @@ async def run_all(s: Session, daemon: bool = True) -> list[Check]:
             add("daemon", True, f"running, pid {h['pid']}, dashboard {h.get('dashboard', 'off')}")
         except client.Unavailable as e:
             add("daemon", None, f"{e}, questions are answered in the terminal process")
+    if desk.settings(s)["enabled"]:
+        d = desk.Desk(s)
+        bad = d.get("problems", {})
+        d.close()
+        add("assistant", not bad, ", ".join(bad) + " not read" if bad else "connected", next(iter(bad.values()), ""))
     add("background jobs", None, jobs.power_block() or "allowed now")
     return out

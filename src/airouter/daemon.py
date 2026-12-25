@@ -19,6 +19,7 @@ import socket
 import sys
 import time
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 import typer
@@ -108,6 +109,7 @@ class Daemon:
         self.last_use, self.active = time.time(), 0
         self.stop = asyncio.Event()
         self.served = 0
+        self.awake = False  # a reminder or the brief is due soon
         self.extra: dict[str, object] = {}  # added to health by the dashboard
         self.login: Callable[[], str] | None = None  # makes a one time dashboard link
 
@@ -223,10 +225,24 @@ class Daemon:
             except Exception:
                 log.exception("upkeep failed")
                 busy = False
-            if not busy and not self.active and time.time() - self.last_use > self.idle:
+            if not busy and not self.awake and not self.active and time.time() - self.last_use > self.idle:
                 log.info("idle, stopping")
                 self.stop.set()
                 return
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self.stop.wait(), self.tick)
+
+    async def assist(self) -> None:
+        """Reminders, mail and the daily brief, in a thread, since Mail can take a while to answer."""
+        from . import assistant
+
+        while not self.stop.is_set():
+            try:
+                self.awake = await asyncio.to_thread(assistant.tick, datetime.now())
+            except typer.Exit:
+                pass
+            except Exception:
+                log.exception("assistant failed")
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self.stop.wait(), self.tick)
 
@@ -257,6 +273,7 @@ class Daemon:
         server = await asyncio.start_unix_server(self.handle, sock=sock, limit=LINE)
         log.info("started, pid %d", os.getpid())
         tick = asyncio.create_task(self.ticker())
+        help_ = asyncio.create_task(self.assist())
         site = self.web(web)
         site_task = asyncio.create_task(site.serve()) if site else None
         await self.stop.wait()
@@ -269,6 +286,7 @@ class Daemon:
                 break
             await asyncio.sleep(0.1)
         tick.cancel()
+        help_.cancel()
         log.info("stopped")
 
 

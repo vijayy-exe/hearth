@@ -6,6 +6,9 @@
 <h2>Routing</h2>
 <label>Public questions go to <select name="public_order"><option value="cloud_first"{% if p.public_order == "cloud_first" %} selected{% endif %}>free cloud models first</option><option value="local_first"{% if p.public_order != "cloud_first" %} selected{% endif %}>this Mac first</option></select></label>
 <p class="dim">Questions are private unless you choose otherwise each time. That cannot be changed here.</p>
+<h2>Assistant</h2>
+<div class="row">{{ box("assistant.mail", a.mail, "Mail") }}{{ box("assistant.calendar", a.calendar, "Calendar") }}{{ box("assistant.reminders", a.reminders, "Apple Reminders") }}<label>Daily brief at <input type="time" name="assistant.brief_at" value="{{ a.brief_at }}"></label></div>
+<p class="dim">{% if a.enabled %}Connected. <button type="button" class="plain" hx-post="/today/off" hx-confirm="Disconnect, and delete Hearth's copy of your mail and calendar? The apps themselves are not changed.">Disconnect</button>{% else %}Not connected. You can connect on the <a href="/today">Today</a> page.{% endif %} Leave the time blank for no brief.</p>
 <h2>History and jobs</h2>
 {{ box("history.save", p.get("history", {}).get("save", True), "Keep questions and answers") }}
 {{ box("jobs.notify", p.get("jobs", {}).get("notify", True), "Notify when a background job ends, without its text") }}

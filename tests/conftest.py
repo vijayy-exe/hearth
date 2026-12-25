@@ -30,6 +30,7 @@ os.environ["HOME"] = str(REVIEWED.parent)  # never the real home folder, whateve
 import airouter.providers.gemini as gem
 import airouter.providers.openai_compat as oai
 from airouter import cli, cli_data, daemon, jobs, secrets, session
+from airouter.assistant import connect
 
 
 @pytest.fixture(autouse=True)
@@ -48,6 +49,10 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(secrets, "delete_secret", lambda n: chain.pop(n, None))
     monkeypatch.setattr(secrets, "SERVICE", "hearth-tests")  # if a fake is missed, real items are still out of reach
     monkeypatch.setattr(jobs, "notify", lambda *a: None)
+    monkeypatch.setattr(jobs, "say", lambda text: None)
+    monkeypatch.setattr(
+        connect, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a test reached real mail"))
+    )
     monkeypatch.setattr(jobs, "spawn_worker", lambda: None)
     monkeypatch.setattr(daemon, "dashboard_port", lambda policy: 0)
     return chain

@@ -91,3 +91,22 @@
 - **`init` never installs Ollama** and asks before each download, cloud model and login item.
 - **The name `hearth` is taken on PyPI** by another project, seen 2026-12-25. Install from this folder or a release file,
   never with `uv tool install hearth`.
+
+# Version 1.2 decisions, 2026-12-25
+- **Paid models are allowed, narrowly.** The account holder chose own API keys with a monthly limit over no paid models.
+  Rule 1 in CLAUDE.md changed to match. Everything else in it stays.
+- **No subscription logins.** Anthropic does not let other apps offer Claude.ai login or send requests through a plan's
+  credentials (https://code.claude.com/docs/en/legal-and-compliance, read 2026-12-25). Hearth takes API keys only.
+- **The highest price is set aside first.** Bytes are counted as tokens and the longest allowed answer is assumed, so the
+  limit holds without a price estimate. The cost is that a small limit refuses early. OpenAI input is priced at its cache
+  write rate, 1.25 times the normal one, since that can apply by itself.
+- **No server side fallbacks for Claude.** They can answer with a model outside the allowlist at another price.
+- **Mail through the Mac's own apps.** The alternatives were a mail password or a Google sign in, which need secrets and a
+  registered app. Apple Mail and Calendar already hold every account.
+- **A helper app of its own.** Calendar access needs an app with a stated reason, and the permission should not go to the
+  terminal. It is made on the user's Mac with osacompile, so nothing unsigned is downloaded.
+- **Rules find, a model writes.** A first version let `qwen3.5:4b` write the brief. It took a meeting called Stand up for an
+  order to stand up and invented a lunch break. The brief is now written by rules, so it is instant and cannot invent.
+- **Drafts are mailto links.** Hearth needs no code that writes mail, and the person sees the text and address in their own
+  mail app before sending.
+- **The mail copy has its own file.** It can be read again, so it is not backed up. Reminders cannot, so they are.

@@ -16,7 +16,18 @@ WHERE = {
     "jobs": "status IN ('done','failed')",
     "ledger": "1",
 }
-EXPORTED = ["answers", "notes", "projects", "jobs", "ledger", "spend", "eval_cases", "eval_results", "audit"]
+EXPORTED = [
+    "answers",
+    "notes",
+    "projects",
+    "reminders",
+    "jobs",
+    "ledger",
+    "spend",
+    "eval_cases",
+    "eval_results",
+    "audit",
+]
 
 
 def prune(store: Store, limits: dict, force: bool = False) -> dict[str, int]:
@@ -54,7 +65,7 @@ def export(store: Store, path: Path) -> dict[str, int]:
 def wipe(folder: Path) -> list[str]:
     """Delete the database files. Anything else in the folder is left alone."""
     gone = []
-    for name in (f"{n}.db{end}" for n in ("hearth", "ai-router") for end in ("", "-wal", "-shm", "-journal")):
+    for name in (f"{n}.db{end}" for n in ("hearth", "ai-router", "desk") for end in ("", "-wal", "-shm", "-journal")):
         p = folder / name
         if p.exists():
             p.unlink()

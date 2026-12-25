@@ -50,8 +50,11 @@ def spawn_worker() -> None:
 
 
 def notify(jid: int, ok: bool) -> None:
-    """A macOS notification. It never carries the question or answer, since it can show on a locked screen."""
-    text = f"Job {jid} is done." if ok else f"Job {jid} failed."
+    say(f"Job {jid} is done." if ok else f"Job {jid} failed.")
+
+
+def say(text: str) -> None:
+    """A macOS notification. Never pass private text, since it can show on a locked screen."""
     script = ["-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "Hearth"', "-e", "end run"]
     try:
         subprocess.run(["osascript", *script, text], check=False, capture_output=True, timeout=10)
