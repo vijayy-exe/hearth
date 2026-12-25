@@ -1,0 +1,12 @@
+# Whole task delegates. Each one sends your repository to its vendor under your own subscription login.
+# Everything is disabled. Before enabling one, re check the vendor terms, and check in your account settings
+# that paid extra usage is OFF. Hearth cannot see that setting. Then set enabled and reviewed.
+
+max_age_days = 30
+
+[[delegate]]
+name = "claude"
+argv = ["claude", "-p", "{task}", "--permission-mode", "acceptEdits"]
+enabled = false
+reviewed = ""
+timeout = 1800

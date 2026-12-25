@@ -1,0 +1,30 @@
+# Security rules and proofs
+
+| Rule | Where enforced | Test |
+|---|---|---|
+| Allowlist checked before network | policy/engine.py `check` | test_refusal_happens_before_any_provider_call |
+| Stale, future or missing review disables | `is_fresh` | test_unverified_and_stale_models_refused, test_future_review_date_is_not_fresh |
+| Config cannot relax the hard rules | `hard_rule`, `load_policy` | test_hard_rules_beat_the_config, test_policy_cannot_be_loosened |
+| Config in the current directory ignored | config.py | test_config_in_current_directory_is_ignored |
+| Unsure means private | `resolve_tier` | test_default_tier_is_private_when_unsure |
+| No leak via fallback | router `run` | test_private_failure_does_not_leak_to_cloud |
+| No leak via chat history | cli.py `chat` | test_chat_drops_history_when_going_public |
+| Ollama must be local, proxies ignored | providers/ollama.py | test_ollama_must_be_local, test_ollama_ignores_proxy_env |
+| No fallback after partial stream, max two | router `run` | test_no_fallback_after_partial_stream, test_at_most_two_fallbacks |
+| Cooldown and quota | store/db.py | test_rate_limit_sets_cooldown, test_quota_and_latency_ranking |
+| Files: root, symlinks, blocked paths, size | fileguard.py | test_blocked_paths, test_symlinks_and_parents_cannot_escape, test_size_cap_and_binary |
+| Approval fits one exact action, once | tools/approvals.py | test_approval_is_exact_single_use_and_audited |
+| Sandbox: network, writes, secrets, limits | tools/sandbox.py | test_sandbox_* |
+| Patches cannot touch blocked paths | `apply_patch` | test_patch_paths_are_guarded |
+| Delegate gates and separate worktree | tools/delegate.py | test_delegate_* |
+| Secrets scrubbed from subprocess env | secrets.py | test_scrubbed_env_removes_secrets |
+| File text marked as data, models have no tools | providers/base.py | test_context_is_marked_as_data |
+| Terminal control characters removed | cli.py `clean` | test_control_characters_are_removed |
+| Audit log tamper evident | store `audit` | test_exact_cache_and_audit_chain, test_audit_chain_with_two_writers |
+
+## Known limits
+- Someone with access to your account can rewrite the whole audit chain or cut entries off its end.
+- The sandbox uses Apple's `sandbox-exec`, which Apple marks as deprecated. Without it, commands are refused.
+- A sandboxed command can read ordinary files outside the folder. It cannot send them over the network.
+- A delegate runs with network access and outside the sandbox. The worktree keeps its work apart, it is not a cage.
+- A model can still be misled by text in a file. It can give a wrong answer, but it cannot act.

@@ -1,0 +1,6 @@
+[ollama]
+base_url = "http://127.0.0.1:11434"
+
+[gemini]
+base_url = "https://generativelanguage.googleapis.com/v1beta"
+key_name = "GEMINI_API_KEY"

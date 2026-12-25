@@ -1,0 +1,79 @@
+# ZERO SPEND ALLOWLIST. Only models listed here AND enabled AND not stale may be called.
+# Local models: `ask review` confirms with Ollama that they are installed, then renews the date.
+# Cloud models: IDs were seen on public vendor pages on 2026-12-25. Your account limits were NOT checked.
+# Before enabling one, open the vendor console, confirm billing is OFF and the free limits, then set
+# enabled = true, reviewed = "YYYY-MM-DD" and daily_limit. Entries older than max_age_days disable themselves.
+
+max_age_days = 30
+
+[[model]]
+id = "ollama/qwen3.5:4b"
+provider = "ollama"
+tiers = ["private", "internal", "public"]
+capabilities = ["chat", "code", "reasoning"]
+quality = 3
+max_context = 8192
+enabled = true
+reviewed = "2026-12-25"
+
+[[model]]
+id = "ollama/qwen3.5:2b"
+provider = "ollama"
+tiers = ["private", "internal", "public"]
+capabilities = ["chat", "code", "reasoning"]
+quality = 2
+max_context = 8192
+enabled = true
+reviewed = "2026-12-25"
+
+[[model]]
+id = "ollama/qwen2.5:3b"          # fastest of the three on this Mac, so it takes long input
+provider = "ollama"
+tiers = ["private", "internal", "public"]
+capabilities = ["chat", "code", "long"]
+quality = 1
+max_context = 16384
+enabled = true
+reviewed = "2026-12-25"
+
+[[model]]
+id = "gemini/gemini-3.5-flash-lite"   # https://ai.google.dev/gemini-api/docs/models
+provider = "gemini"
+tiers = ["public"]                    # free Gemini API is public only
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 3
+enabled = false
+reviewed = ""
+
+[[model]]
+id = "groq/openai/gpt-oss-120b"       # https://console.groq.com/docs/models
+provider = "openai_compat"
+base_url = "https://api.groq.com/openai/v1"
+key_name = "GROQ_API_KEY"
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning"]
+quality = 4
+enabled = false
+reviewed = ""
+
+[[model]]
+id = "openrouter/nvidia/nemotron-3.5-lightning:free"   # https://openrouter.ai/api/v1/models
+provider = "openai_compat"
+base_url = "https://openrouter.ai/api/v1"
+key_name = "OPENROUTER_API_KEY"
+tiers = ["public"]
+capabilities = ["chat", "reasoning", "long"]
+quality = 3
+enabled = false
+reviewed = ""
+
+[[model]]
+id = "cloudflare/@cf/qwen/qwen2.5-coder-32b-instruct"  # https://developers.cloudflare.com/workers-ai/models/
+provider = "openai_compat"
+base_url = "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1"
+key_name = "CLOUDFLARE_API_TOKEN"     # also: ask set-key CLOUDFLARE_ACCOUNT_ID
+tiers = ["public"]
+capabilities = ["chat", "code"]
+quality = 3
+enabled = false
+reviewed = ""
