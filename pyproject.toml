@@ -3,6 +3,8 @@ name = "hearth"
 version = "1.1.0"
 description = "Hearth: local first, zero spend AI router with a terminal CLI and a dashboard"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "typer>=0.12",
@@ -37,7 +39,7 @@ packages = ["src/airouter"]
 "CHANGELOG.md" = "airouter/_files/CHANGELOG.md"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "config", "evals", "docs", "tests", "README.md", "CHANGELOG.md", "CLAUDE.md", "Hearth.command", "Makefile", "uv.lock"]
+include = ["src", "config", "evals", "docs", "tests", "README.md", "CHANGELOG.md", "LICENSE", "CLAUDE.md", "Hearth.command", "Makefile", "uv.lock"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

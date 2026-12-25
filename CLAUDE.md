@@ -17,7 +17,7 @@ Project: Hearth (folder `ai-router`, package `airouter`), CLI `ask`. Read `docs/
 8. Model IDs and free limits change. Verify against vendor consoles and `ollama list`; never invent IDs.
 
 ## Status
-All phases of `docs/ROADMAP_V1_1.md` are built. The license is not chosen yet. `config/` holds shipped defaults: never put
+All phases of `docs/ROADMAP_V1_1.md` are built. The license is MIT. `config/` holds shipped defaults: never put
 personal dates, keys or enabled cloud models there. The account holder's settings are in `~/.config/hearth`. Tests: `make check`,
 and `uv run pytest -m live` with Ollama running. Add a test for every rule above before changing related code.
 

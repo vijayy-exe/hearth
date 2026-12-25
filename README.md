@@ -117,3 +117,6 @@ make release              # dist/ with checksums and a list of dependencies, upl
 ```
 `docs/ARCHITECTURE.md` explains the design, `docs/SECURITY.md` maps each rule to its test, and `docs/DECISIONS.md`
 records choices made during the build.
+
+## License
+MIT, see [LICENSE](LICENSE). The dashboard includes htmx, which is under 0BSD.
