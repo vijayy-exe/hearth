@@ -7,7 +7,7 @@ import httpx
 
 from ..secrets import get_secret
 from ..types import ModelEntry, Request, Usage
-from .base import ProviderError, messages, number, parse
+from .base import STOPPED, ProviderError, messages, number, parse
 
 
 def _need(name: str) -> str:
@@ -58,6 +58,8 @@ class OpenAICompatProvider:
                         if text := (c.get("delta") or {}).get("content"):
                             yield text
                         finished = finished or bool(c.get("finish_reason"))
+                        if c.get("finish_reason") == "length":
+                            yield STOPPED
                 if not finished:
                     raise ProviderError("stream ended early")
                 yield usage

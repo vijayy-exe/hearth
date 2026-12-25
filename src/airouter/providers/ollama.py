@@ -6,7 +6,9 @@ from urllib.parse import urlparse
 import httpx
 
 from ..types import ModelEntry, Request, Usage
-from .base import ProviderError, messages, parse
+from .base import STOPPED, ProviderError, messages, parse
+
+MAX_ANSWER = 4096  # tokens. Without a cap, a small model caught in a loop never stops.
 
 
 class OllamaProvider:
@@ -20,8 +22,13 @@ class OllamaProvider:
     async def stream(self, entry: ModelEntry, req: Request) -> AsyncIterator[str | Usage]:
         body: dict = {"model": entry.name, "messages": messages(req), "stream": True, "think": req.think}
         body["keep_alive"] = "10m"
+        body["options"] = {"num_predict": MAX_ANSWER}
         if entry.max_context:
-            body["options"] = {"num_ctx": entry.max_context}
+            used = sum(len(m["content"]) for m in body["messages"]) // 3
+            body["options"] = {
+                "num_ctx": entry.max_context,
+                "num_predict": min(MAX_ANSWER, max(entry.max_context - used, 512)),
+            }
         try:
             async with self.client.stream("POST", f"{self.base_url}/api/chat", json=body) as r:
                 if r.status_code == 404:
@@ -35,6 +42,8 @@ class OllamaProvider:
                     if text := d.get("message", {}).get("content"):
                         yield text
                     if d.get("done"):
+                        if d.get("done_reason") == "length":
+                            yield STOPPED
                         yield Usage(tokens_in=d.get("prompt_eval_count", 0), tokens_out=d.get("eval_count", 0))
                         return
                 raise ProviderError("stream ended early")

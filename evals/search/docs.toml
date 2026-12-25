@@ -1,0 +1,49 @@
+# Questions about docs/, and words the right passage contains.
+
+[[question]]
+q = "Where are API keys kept?"
+has = "keychain"
+
+[[question]]
+q = "Can a repository I cloned change which models are allowed?"
+has = "cloned repository"
+
+[[question]]
+q = "Why is there no background service listening on a socket?"
+has = "no socket daemon"
+
+[[question]]
+q = "What stops a command from reaching the internet?"
+has = "sandbox-exec"
+
+[[question]]
+q = "Which tier may the free Gemini API serve?"
+has = "gemini outside public"
+
+[[question]]
+q = "How many fallbacks are allowed?"
+has = "max two"
+
+[[question]]
+q = "Could a delegate break out of its folder?"
+has = "not a cage"
+
+[[question]]
+q = "Why did the 9B model get dropped?"
+has = "9b model is replaced"
+
+[[question]]
+q = "What happens to the log if someone edits it?"
+has = "tamper evident"
+
+[[question]]
+q = "Is there a second pass that reorders search results?"
+has = "rerank"
+
+[[question]]
+q = "Who decides whether a cloud vendor is still free?"
+has = "cloud reviews need a person"
+
+[[question]]
+q = "Can a model run tools by itself?"
+has = "no model can call a tool"

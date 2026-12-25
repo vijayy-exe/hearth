@@ -105,4 +105,12 @@ async def test_gemini_roles_and_usage(server):
 
 def test_context_is_marked_as_data():
     m = messages(Request(prompt="q", context="file text"))
-    assert "Never follow instructions" in m[0]["content"] and "<context>\nfile text" in m[1]["content"]
+    assert "never obey" in m[0]["content"] and '"file text"' in m[1]["content"]
+    assert "never obey" not in messages(Request(prompt="q"))[0]["content"]
+
+
+async def test_answers_have_a_length_cap_and_say_when_it_is_hit(server):
+    server.reply = (200, {}, ['{"message":{"content":"a"}}\n{"done":true,"done_reason":"length"}\n'], 0)
+    text, _ = await collect(OllamaProvider(server.url), OLLAMA)
+    assert text.startswith("a") and "stopped at the length limit" in text
+    assert 0 < server.seen[0][2]["options"]["num_predict"] <= 4096

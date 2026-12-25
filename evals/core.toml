@@ -1,0 +1,79 @@
+# Plain ability checks. Add your own real questions here, with nothing personal in them.
+
+[[case]]
+id = "chat-arithmetic"
+prompt = "What is 17 * 6? Reply with the number only."
+contains = ["102"]
+
+[[case]]
+id = "chat-planet"
+prompt = "Which planet is closest to the sun? One word."
+contains = ["mercury"]
+max_seconds = 40
+
+[[case]]
+id = "chat-chemical"
+prompt = "What is the chemical symbol for gold? Symbol only."
+regex = '\bAu\b'
+
+[[case]]
+id = "chat-format"
+prompt = "List exactly three primary colours as a comma separated line, nothing else."
+regex = '^[^,\n]+,[^,\n]+,[^,\n]+$'
+
+[[case]]
+id = "chat-translate"
+prompt = "Translate to French: good morning"
+contains = ["bonjour"]
+
+[[case]]
+id = "chat-unknown"
+prompt = "What did I eat for breakfast today? You have no information about it. Say so in one sentence."
+regex = "(no information|don.t (know|have)|do not (know|have)|cannot|can.t|unable|not have|haven.t|no way)"
+
+[[case]]
+id = "code-add"
+prompt = "Write a Python function add(a, b) that returns the sum. Code only."
+regex = 'def add\(a[\s\S]*return a \+ b'
+
+[[case]]
+id = "code-bug"
+prompt = "This Python function should return the largest item but has a bug: def big(xs): return min(xs). Which built in function should replace min? One word."
+regex = '\bmax\b'
+
+[[case]]
+id = "code-sql"
+prompt = "Write a SQL query that counts the rows in table users. Code only, this is for a function."
+regex = 'select\s+count\('
+
+[[case]]
+id = "code-output"
+prompt = "What does this Python print? def f(x): return x * 2 followed by print(f(21)). Number only."
+contains = ["42"]
+
+[[case]]
+id = "reason-order"
+prompt = "Analyze: Ann is taller than Ben. Ben is taller than Cal. Who is shortest? End with the name."
+regex = '\bCal\b\W*$'
+
+[[case]]
+id = "reason-apples"
+prompt = "Work step by step. I have 12 apples, give away 5, then buy 4 more. How many do I have? End with the number."
+regex = '\b11\b\W*$'
+
+[[case]]
+id = "reason-train"
+prompt = "Work step by step. A train goes 60 km per hour for 2.5 hours. How many kilometres? End with the number."
+regex = '150\D*$'
+
+[[case]]
+id = "reason-days"
+prompt = "Work step by step. Today is Wednesday. What day is it in 10 days? End with the day."
+regex = 'saturday\W*$'
+
+[[case]]
+id = "chat-cites"
+prompt = "Who approves travel? Cite the [file:line] of the passage you use."
+context = "[rules.md:12]\nTravel is approved by the finance lead.\n\n[rules.md:40]\nLunch is at noon."
+contains = ["finance"]
+cites = true

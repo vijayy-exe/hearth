@@ -7,6 +7,7 @@ import pytest
 
 import airouter.providers.gemini as gem
 import airouter.providers.openai_compat as oai
+from airouter import cli, cli_data, secrets, session
 
 
 @pytest.fixture(autouse=True)
@@ -16,6 +17,12 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.delenv("AIROUTER_CONFIG", raising=False)
     for mod in (gem, oai):
         monkeypatch.setattr(mod, "get_secret", lambda name: "test-value")
+    chain: dict[str, str] = {}
+    for mod in (session, cli_data, cli, secrets):
+        monkeypatch.setattr(mod, "get_secret", chain.get, raising=False)
+    monkeypatch.setattr(cli_data, "set_secret", chain.__setitem__)
+    monkeypatch.setattr(cli_data, "delete_secret", lambda n: chain.pop(n, None))
+    return chain
 
 
 @pytest.fixture

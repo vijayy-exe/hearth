@@ -46,12 +46,26 @@ def load_providers(d: Path | None = None) -> dict:
     return load_toml((d or find_config_dir()) / "providers.toml")
 
 
-def mark_reviewed(path: Path, ids: set[str], today: date | None = None) -> None:
-    """Set the review date for the given model ids and leave every other byte alone."""
-    stamp = (today or date.today()).isoformat()
+def set_fields(path: Path, ids: set[str], fields: dict[str, str]) -> None:
+    """Set string fields on the given model entries and leave every other byte alone."""
     parts = re.split(r"(?m)^(?=\[\[model\]\])", path.read_text())
     for i, part in enumerate(parts):
         m = re.search(r'(?m)^id\s*=\s*"([^"]+)"', part)
-        if m and m[1] in ids:
-            parts[i] = re.sub(r'(?m)^(reviewed\s*=\s*)"[^"]*"', rf'\g<1>"{stamp}"', part)
-    path.write_text("".join(parts))
+        if not m or m[1] not in ids:
+            continue
+        for name, value in fields.items():
+            if not re.fullmatch(r"[\w.:/ -]*", value):
+                raise ValueError(f"unsafe value for {name}")
+            part, n = re.subn(rf'(?m)^({name}\s*=\s*)"[^"]*"', rf'\g<1>"{value}"', part)
+            if not n:
+                part = re.sub(r"(?m)^(id\s*=.*)$", rf'\g<1>\n{name} = "{value}"', part, count=1)
+        parts[i] = part
+    text = "".join(parts)
+    tomllib.loads(text)  # never write a file that cannot be read back
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text)
+    tmp.replace(path)
+
+
+def mark_reviewed(path: Path, ids: set[str], today: date | None = None) -> None:
+    set_fields(path, ids, {"reviewed": (today or date.today()).isoformat()})

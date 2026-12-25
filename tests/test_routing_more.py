@@ -14,7 +14,7 @@ TODAY = date.today().isoformat()
 
 
 def m(id, provider="ollama", tiers=("private", "internal", "public"), **kw):
-    kw = {"capabilities": ["chat"], "enabled": True, "reviewed": TODAY, **kw}
+    kw = {"capabilities": ["chat"], "enabled": True, "reviewed": TODAY, "billing_confirmed": TODAY, **kw}
     return ModelEntry(id=id, provider=provider, tiers=list(tiers), **kw)
 
 
@@ -176,7 +176,8 @@ def test_database_is_private_to_the_user(tmp_path):
 
 
 async def test_cloud_first_applies_to_public_only():
-    cloud = m("groq/x", "openai_compat", ("internal", "public"), daily_limit=10)
+    checked = {"no_train_url": "https://x.example", "no_train_checked": TODAY}
+    cloud = m("groq/x", "openai_compat", ("internal", "public"), daily_limit=10, **checked)
     allow, store = [m("ollama/a", quality=9), cloud], Store()
 
     def order(tier):

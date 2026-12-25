@@ -9,7 +9,9 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from .fileguard import FileRefused, read_text
+from .providers.base import ProviderError
 from .store.db import Store
+from .types import Request, Tier
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS files(root TEXT, path TEXT, hash TEXT, PRIMARY KEY(root, path));
@@ -57,6 +59,12 @@ STOP = {
 }
 MAX_FILES = 5000
 CHUNK_CHARS = 1500
+# Some embedding models expect a different prefix for questions and passages.
+PREFIX = {
+    "nomic-embed-text": ("search_query: ", "search_document: "),
+    "embeddinggemma": ("task: search result | query: ", "title: none | text: "),
+    "qwen3-embedding": ("Instruct: Find passages that answer the question\nQuery: ", ""),
+}
 Embed = Callable[[list[str]], Awaitable[list[list[float]]]]
 
 
@@ -138,12 +146,15 @@ class Index:
         ).fetchall()
         for i in range(0, len(rows), 16):
             batch = rows[i : i + 16]
-            for (rowid, _), v in zip(batch, await embed([t for _, t in batch]), strict=True):
+            for (rowid, _), v in zip(batch, await embed([prefixes(model)[1] + t for _, t in batch]), strict=True):
                 size = math.sqrt(sum(x * x for x in v)) or 1.0
                 blob = array("f", [x / size for x in v]).tobytes()
                 self.db.execute("INSERT OR REPLACE INTO vectors VALUES(?,?,?)", (rowid, model, blob))
             self.db.commit()
         return len(rows)
+
+    async def query_vector(self, question: str, model: str, embed: Embed) -> list[float]:
+        return (await embed([prefixes(model)[0] + question]))[0]
 
     def search(
         self, folder: Path, query: str, k: int = 6, vector: list[float] | None = None, model: str = ""
@@ -168,6 +179,25 @@ class Index:
                 ranks[rowid] = ranks.get(rowid, 0) + 1 / (60 + i)
         best = sorted(ranks, key=lambda r: -ranks[r])[:k]
         return [self.db.execute("SELECT path,line,text FROM chunks WHERE rowid=?", (r,)).fetchone() for r in best]
+
+
+def prefixes(model: str) -> tuple[str, str]:
+    return PREFIX.get(model.split(":")[0], ("", ""))
+
+
+async def rerank(
+    question: str, hits: list[tuple[str, int, str]], ask: Callable[[Request], Awaitable[str]]
+) -> list[tuple[str, int, str]]:
+    """Let the chat model reorder passages. Only its numbers are used, and nothing is dropped."""
+    listing = "\n\n".join(f"({i}) {' '.join(t.split())[:500]}" for i, (_, _, t) in enumerate(hits, 1))
+    prompt = f"Question: {question}\nWhich numbered passages help answer it? Reply with their numbers only, best first."
+    try:
+        got = await ask(Request(prompt=prompt, context=listing, tier=Tier.private, task="summary"))
+    except ProviderError:
+        return hits
+    order = [int(n) - 1 for n in re.findall(r"\d+", got)]
+    first = [i for i in dict.fromkeys(order) if 0 <= i < len(hits)]
+    return [hits[i] for i in [*first, *(i for i in range(len(hits)) if i not in first)]]
 
 
 def as_context(hits: list[tuple[str, int, str]]) -> str:

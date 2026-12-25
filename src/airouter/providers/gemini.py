@@ -6,7 +6,7 @@ import httpx
 
 from ..secrets import get_secret
 from ..types import ModelEntry, Request, Usage
-from .base import SYSTEM, ProviderError, messages, number, parse
+from .base import STOPPED, ProviderError, messages, number, parse
 
 
 class GeminiProvider:
@@ -27,7 +27,7 @@ class GeminiProvider:
         if not key:
             raise ProviderError(f"missing key {name}")
         body = {
-            "systemInstruction": {"parts": [{"text": SYSTEM}]},
+            "systemInstruction": {"parts": [{"text": messages(req)[0]["content"]}]},
             "contents": [
                 {"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
                 for m in messages(req)[1:]
@@ -54,6 +54,8 @@ class GeminiProvider:
                             if p.get("text") and not p.get("thought"):
                                 yield p["text"]
                         finished = finished or bool(c.get("finishReason"))
+                        if c.get("finishReason") == "MAX_TOKENS":
+                            yield STOPPED
                 if not finished:
                     raise ProviderError("stream ended early")
                 yield usage

@@ -15,7 +15,13 @@ def m(
     id, provider="ollama", tiers=("private", "internal", "public"), caps=("chat", "code"), enabled=True, reviewed=TODAY
 ):
     return ModelEntry(
-        id=id, provider=provider, tiers=list(tiers), capabilities=list(caps), enabled=enabled, reviewed=reviewed
+        id=id,
+        provider=provider,
+        tiers=list(tiers),
+        capabilities=list(caps),
+        enabled=enabled,
+        reviewed=reviewed,
+        billing_confirmed=TODAY,
     )
 
 

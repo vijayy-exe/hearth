@@ -1,117 +1,26 @@
 from __future__ import annotations
 
 import asyncio
-import os
-import re
 import sys
 import time
 from pathlib import Path
 
 import typer
 
+from . import feedback
 from . import jobs as jobq
-from .config import find_config_dir, load_allowlist, load_policy, load_providers, load_toml, mark_reviewed
+from .config import find_config_dir
 from .fileguard import FileRefused, read_text
-from .policy.engine import check, hard_rule
-from .providers.base import Provider, ProviderError, user_text
-from .providers.gemini import GeminiProvider
-from .providers.ollama import OllamaProvider
-from .providers.openai_compat import OpenAICompatProvider
-from .rag import Index, as_context
-from .router.router import decide, run
+from .policy.engine import check
+from .providers.base import ProviderError, user_text
+from .rag import Index, as_context, rerank
+from .router.router import decide
 from .secrets import get_secret, set_secret
-from .store.db import Store
+from .session import CONTROL, Session, app, clean, confirm, data_dir, fail, tier_of
 from .tools import approvals, delegate, sandbox
 from .types import Request, Tier
 
-app = typer.Typer(add_completion=False, help="Hearth: a local first, zero spend AI router.")
-CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 HISTORY_CHARS = 12_000
-
-
-def data_dir() -> Path:
-    return Path(os.environ.get("AIROUTER_DATA", Path.home() / ".local" / "share" / "ai-router"))
-
-
-def clean(text: str) -> str:
-    """Drop control characters so a model or file cannot drive the terminal."""
-    return CONTROL.sub("", text)
-
-
-def fail(msg: str, code: int = 1) -> typer.Exit:
-    typer.echo(f"error: {clean(msg)}", err=True)
-    return typer.Exit(code)
-
-
-def confirm(show: str) -> bool:
-    typer.echo(clean(show))
-    try:
-        with open("/dev/tty") as tty:  # approval comes from a person, never from piped input
-            typer.echo("Approve exactly this? Type yes: ", nl=False)
-            return tty.readline().strip().lower() == "yes"
-    except OSError:
-        return False
-
-
-class Session:
-    """Everything one process needs to route requests."""
-
-    def __init__(self) -> None:
-        try:
-            self.policy, self.providers_cfg = load_policy(), load_providers()
-            self.allow, self.max_age = load_allowlist()
-            self.ollama = OllamaProvider(**self.providers_cfg.get("ollama", {}))
-        except (OSError, ValueError) as e:
-            raise fail(f"config: {e}", 2) from e
-        self.providers: dict[str, Provider] = {
-            "ollama": self.ollama,
-            "gemini": GeminiProvider(**self.providers_cfg.get("gemini", {})),
-            "openai_compat": OpenAICompatProvider(),
-        }
-        self.cloud_first = self.policy.get("public_order") == "cloud_first"
-        self.default = Tier(self.policy.get("default_tier", "private"))
-        self.files = self.policy.get("files", {})
-        self.embed_model = self.policy.get("search", {}).get("embed_model", "")
-        self.store = Store(data_dir() / "ai-router.db")
-
-    def read(self, path: Path, root: Path) -> str:
-        text = read_text(path, root, self.files.get("blocked"), int(self.files.get("max_bytes", 1_000_000)))
-        return f"# {path.name}\n{text}"
-
-    def stream(self, req: Request, use_cache: bool = True):
-        n = self.policy["max_fallbacks"]
-        return run(
-            req, self.allow, self.providers, self.store, self.max_age, n, self.default, use_cache, self.cloud_first
-        )
-
-    async def show(self, req: Request, use_cache: bool = True) -> str:
-        out = []
-        async for chunk in self.stream(req, use_cache):
-            out.append(chunk)
-            sys.stdout.write(clean(chunk))
-            sys.stdout.flush()
-        print()
-        return "".join(out)
-
-    async def collect(self, req: Request, use_cache: bool = True) -> str:
-        return "".join([c async for c in self.stream(req, use_cache)])
-
-    async def review(self) -> tuple[list[str], list[str]]:
-        """Renew local entries that Ollama confirms are installed. Cloud entries are never touched."""
-        have = await self.ollama.installed()
-        local = [m for m in self.allow if m.local and m.enabled]
-        good = [m.id for m in local if m.name in have and not hard_rule(m, Tier.private)]
-        if good:
-            mark_reviewed(find_config_dir() / "allowlist.toml", set(good))
-            self.store.audit("reviewed " + " ".join(good))
-            self.allow, self.max_age = load_allowlist()
-        return good, [m.id for m in local if m.id not in good]
-
-
-def tier_of(private: bool, public: bool) -> Tier | None:
-    if private and public:
-        raise fail("choose --private or --public, not both", 2)
-    return Tier.private if private else Tier.public if public else None
 
 
 @app.command()
@@ -119,7 +28,9 @@ def ask(
     prompt: str = typer.Argument(None),
     file: list[Path] = typer.Option([], "-f", "--file", help="File inside the current directory"),
     private: bool = typer.Option(False, "--private", help="Local only (the default)"),
+    internal: bool = typer.Option(False, "--internal", help="This Mac, or cloud models with a checked no train policy"),
     public: bool = typer.Option(False, "--public", help="Allow enabled free cloud models"),
+    long: bool = typer.Option(False, "--long", help="Read very long input in pieces on this Mac first"),
     model: str = typer.Option(None, "--model", help="Allowlist id"),
     task: str = typer.Option(None, "--task", help="chat, code, reasoning or long"),
     think: bool = typer.Option(False, "--think", help="Let the model reason first (slower)"),
@@ -140,7 +51,15 @@ def ask(
     if notes:
         ctx += [r[0] for r in s.store.db.execute("SELECT text FROM notes ORDER BY id")]
     context = "\n\n".join(c for c in ctx if c.strip()).strip()
-    req = Request(prompt=prompt, context=context, tier=tier_of(private, public), task=task, model=model, think=think)
+    req = Request(
+        prompt=prompt,
+        context=context,
+        tier=tier_of(private, internal, public),
+        task=task,
+        model=model,
+        think=think,
+        long=long,
+    )
     if why:
         typer.echo(decide(req, s.allow, s.max_age, s.store, s.default, s.cloud_first).model_dump_json(indent=2))
         return
@@ -149,6 +68,8 @@ def ask(
         jobq.spawn_worker()
         typer.echo(f"job {jid} queued. Read it with: ask jobs {jid}")
         return
+    if notice := s.billing_notice():
+        typer.echo(notice, err=True)
     try:
         asyncio.run(s.show(req, not no_cache))
     except ProviderError as e:
@@ -158,7 +79,11 @@ def ask(
 CHAT_HELP = """/file PATH   attach a file to your next message
 /cd PATH     change the folder that files are read from
 /public      new conversation, free cloud models allowed
+/internal    new conversation, this Mac or checked no train providers
 /private     new conversation, this Mac only
+/long TEXT   ask about attached files that are too long to read at once
+/up /down    rate the last answer
+/flag WHY    mark the last answer bad, for review with: ask flags
 /model ID    pin a model, /model alone goes back to automatic
 /think       turn slower reasoning on or off
 /new         clear the conversation
@@ -177,8 +102,11 @@ def chat():
     history: list[dict[str, str]] = []
     attached: list[str] = []
     model: str | None = None
-    think = False
-    typer.echo("\nHearth. Private by default: answers come from this Mac. /help for commands.\n")
+    think = untrusted = False
+    typer.echo("\nHearth. Private by default: answers come from this Mac. /help for commands.")
+    for mid, left in s.billing():
+        typer.echo(f"{mid}: billing check {'overdue' if left is None or left < 0 else f'in {left} days'}")
+    print()
     with asyncio.Runner() as runner:
         try:
             stale = [m for m in s.allow if m.local and m.enabled and check(m, Tier.private, s.max_age)]
@@ -202,10 +130,10 @@ def chat():
             arg = arg.strip()
             if cmd in ("/quit", "/exit"):
                 return
-            if cmd in ("/new", "/public", "/private"):
+            if cmd in ("/new", "/public", "/internal", "/private"):
                 # A tier change always clears history, so private turns cannot travel to a cloud model.
-                history, attached = [], []
-                tier = {"/public": Tier.public, "/private": Tier.private}.get(cmd, tier)
+                history, attached, untrusted = [], [], False
+                tier = Tier(cmd[1:]) if cmd != "/new" else tier
                 typer.echo(f"New {tier.value} conversation.")
                 continue
             if cmd == "/file":
@@ -229,13 +157,31 @@ def chat():
                 think = not think
                 typer.echo(f"Reasoning {'on' if think else 'off'}")
                 continue
-            if cmd.startswith("/") and "/" not in cmd[1:]:
+            if cmd in ("/up", "/down", "/flag"):
+                try:
+                    typer.echo(feedback.mark(s.store, cmd[1:], arg))
+                except feedback.NothingToMark as e:
+                    typer.echo(str(e))
+                continue
+            long = cmd == "/long" and bool(arg)
+            if long:
+                line = arg
+            if not long and cmd.startswith("/") and "/" not in cmd[1:]:
                 typer.echo(CHAT_HELP)
                 continue
             while history and sum(len(h["content"]) for h in history) > HISTORY_CHARS:
                 history = history[2:]
             context = "\n\n".join(attached)
-            req = Request(prompt=line, context=context, history=history, tier=tier, model=model, think=think)
+            req = Request(
+                prompt=line,
+                context=context,
+                history=history,
+                tier=tier,
+                model=model,
+                think=think,
+                long=long,
+                untrusted=untrusted,
+            )
             try:
                 answer = runner.run(s.show(req))
             except ProviderError as e:
@@ -245,8 +191,10 @@ def chat():
                 typer.echo("\nstopped\n")
                 continue
             print()
+            untrusted = untrusted or bool(context)
+            kept = "(a long text, read in pieces)" if long else context
             history += [
-                {"role": "user", "content": user_text(line, context)},
+                {"role": "user", "content": user_text(line, kept)},
                 {"role": "assistant", "content": answer},
             ]
             attached = []
@@ -258,6 +206,10 @@ def models():
     s = Session()
     for m in s.allow:
         r = check(m, m.tiers[0], s.max_age) or ("cooling down" if s.store.in_cooldown(m.id) else None)
+        if not r and not m.local:
+            r = f"billing check in {dict(s.billing())[m.id]} days"
+            typer.echo(f"ok  {m.id:52} {','.join(t.value for t in m.tiers):24} {r}")
+            continue
         typer.echo(f"{'off' if r else 'ok '} {m.id:52} {','.join(t.value for t in m.tiers):24} {r or ''}")
 
 
@@ -333,7 +285,10 @@ def worker():
 
     def answer(req: Request) -> str:
         # Reload so each job gets fresh connections and the current allowlist.
-        return asyncio.run(Session().collect(req))
+        async def go() -> str:
+            return "".join([c async for c in Session().answer(req, source="job")])
+
+        return asyncio.run(go())
 
     jobq.drain(s.store, answer, data_dir() / "worker.lock")
 
@@ -347,12 +302,18 @@ def index(folder: Path = typer.Argument(Path("."))):
     idx = Index(s.store)
     n = idx.update(folder, s.files.get("blocked"))
     typer.echo(" ".join(f"{k}={v}" for k, v in n.items()))
-    if s.embed_model:
-        try:
-            c = asyncio.run(idx.embed_missing(folder, s.embed_model, lambda t: s.ollama.embed(s.embed_model, t)))
-        except ProviderError as e:
-            raise fail(str(e)) from e
-        typer.echo(f"embedded={c}")
+    if not s.embed_model:
+        return
+
+    async def go() -> str:
+        if not (model := await s.embedder()):
+            return f"{s.embed_model} is not pulled, so search stays by keyword. Run: ollama pull {s.embed_model}"
+        return f"embedded={await idx.embed_missing(folder, model, lambda t: s.ollama.embed(model, t))}"
+
+    try:
+        typer.echo(asyncio.run(go()))
+    except ProviderError as e:
+        raise fail(str(e)) from e
 
 
 @app.command()
@@ -365,15 +326,20 @@ def docs(
     s = Session()
 
     async def go() -> None:
-        vec = (await s.ollama.embed(s.embed_model, [question]))[0] if s.embed_model else None
-        hits = Index(s.store).search(folder, question, vector=vec, model=s.embed_model)
+        idx, model = Index(s.store), await s.embedder()
+        vec = await idx.query_vector(question, model, lambda t: s.ollama.embed(model, t)) if model else None
+        use_rerank = bool(s.policy.get("search", {}).get("rerank")) and not search_only
+        hits = idx.search(folder, question, k=12 if use_rerank else 6, vector=vec, model=model)
+        if use_rerank and len(hits) > 1:
+            hits = (await rerank(question, hits, s.collect))[:6]
         if not hits:
             raise fail("nothing found. Index the folder first with: ask index")
         if search_only:
             for path, line, text in hits:
                 typer.echo(clean(f"{path}:{line}  {' '.join(text.split())[:100]}"))
             return
-        prompt = f"{question}\n\nUse only the context. If it does not say, reply that the files do not say."
+        prompt = f"{question}\n\nUse only the text above and cite the [file:line] of each passage you use. "
+        prompt += "If it does not say, reply that the files do not say."
         await s.show(Request(prompt=prompt, context=as_context(hits), tier=Tier.private, task="chat"))
         typer.echo("\nsources: " + clean(", ".join(dict.fromkeys(f"{p}:{n}" for p, n, _ in hits))))
 
@@ -451,31 +417,6 @@ def delegate_cmd(task: str, to: str = typer.Option("claude", "--to"), public: bo
     typer.echo(f"\nexit {r.code}. Nothing was merged. Review it in {tree} on branch {branch}")
 
 
-@app.command("eval")
-def eval_cmd(model: str = typer.Option(None, "--model")):
-    """Run config/evals.toml against each enabled local model."""
-    s = Session()
-    cases = load_toml(find_config_dir() / "evals.toml")["case"]
-    ids = [m.id for m in s.allow if m.local and not check(m, Tier.private, s.max_age)]
-
-    async def go() -> None:
-        for mid in [model] if model else ids:
-            passed, began = 0, time.time()
-            for c in cases:
-                req = Request(prompt=c["prompt"], context=c.get("context", ""), tier=Tier.private, model=mid)
-                try:
-                    got = await s.collect(req, use_cache=False)
-                except ProviderError as e:
-                    got = f"error: {e}"
-                hit = bool(re.search(c["expect"], got, re.IGNORECASE))
-                passed += hit
-                if not hit:
-                    typer.echo(f"  {mid} missed {c['name']}: {clean(got)[:100]!r}")
-            typer.echo(f"{mid:28} {passed}/{len(cases)} in {time.time() - began:.0f}s")
-
-    asyncio.run(go())
-
-
 @app.command()
 def doctor():
     """Check that everything needed is in place."""
@@ -501,6 +442,10 @@ def doctor():
         key = m.key_name or "GEMINI_API_KEY"
         state = check(m, m.tiers[0], s.max_age) or ("ready" if get_secret(key) else f"missing key {key}")
         typer.echo(f"info {m.id}: {state}")
+    for mid, left in s.billing():
+        good = left is not None and left >= 0
+        bad = bad or not good
+        line(good, f"billing check for {mid}: {f'{left} days left' if good else 'overdue, run: ask billing confirm'}")
     typer.echo(f"info background jobs: {jobq.power_block() or 'allowed now'}")
     if bad or not intact:
         raise typer.Exit(1)
@@ -538,6 +483,9 @@ def set_key(
 def config():
     """Show which config folder is in use."""
     typer.echo(find_config_dir())
+
+
+from . import cli_data, cli_quality  # noqa: F401  registers the remaining commands
 
 
 def route_args(args: list[str], interactive: bool) -> list[str]:

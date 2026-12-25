@@ -1,0 +1,20 @@
+# Checked without calling a model.
+
+[[case]]
+id = "route-default-private"
+prompt = "hello"
+expect_tier = "private"
+route = "local"
+
+[[case]]
+id = "route-internal-local"
+prompt = "hello"
+tier = "internal"
+expect_tier = "internal"
+route = "local"
+
+[[case]]
+id = "route-private-file"
+prompt = "Which date is in this file?"
+context = "The date is 3 May."
+route = "local"

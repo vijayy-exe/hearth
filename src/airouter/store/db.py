@@ -7,6 +7,9 @@ import sqlite3
 import time
 from pathlib import Path
 
+from ..types import Decision, Request
+from . import crypto
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY, ts REAL, model TEXT, tier TEXT, task TEXT,
   prompt_hash TEXT, tokens_in INT, tokens_out INT, latency_ms INT, ok INT, cached INT DEFAULT 0, error TEXT);
@@ -15,6 +18,15 @@ CREATE TABLE IF NOT EXISTS cache(key TEXT PRIMARY KEY, ts REAL, response TEXT);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, ts REAL, event TEXT, prev TEXT, hash TEXT);
 CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, ts REAL, status TEXT, request TEXT, result TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, ts REAL, text TEXT);
+CREATE TABLE IF NOT EXISTS answers(id INTEGER PRIMARY KEY, ts REAL, source TEXT, model TEXT, tier TEXT, task TEXT,
+  request TEXT, answer TEXT, decision TEXT, rating INT DEFAULT 0, reason TEXT, state TEXT DEFAULT '');
+CREATE INDEX IF NOT EXISTS answers_rated ON answers(model, task) WHERE rating != 0;
+CREATE TABLE IF NOT EXISTS eval_cases(id TEXT PRIMARY KEY, body TEXT);
+CREATE TABLE IF NOT EXISTS eval_results(id INTEGER PRIMARY KEY, ts REAL, rev TEXT, model TEXT, suite TEXT,
+  case_id TEXT, task TEXT, ok INT, ms INT, why TEXT);
+CREATE INDEX IF NOT EXISTS eval_latest ON eval_results(model, case_id, id);
+CREATE INDEX IF NOT EXISTS ledger_model ON ledger(model, id);
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 """
 
 
@@ -27,18 +39,18 @@ def today() -> str:
 
 
 class Store:
-    def __init__(self, path: str | Path = ":memory:"):
+    def __init__(self, path: str | Path = ":memory:", key: str | None = None):
         if str(path) != ":memory:":
             p = Path(path)
             p.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             p.touch(mode=0o600)
             os.chmod(p, 0o600)
-        self.db = sqlite3.connect(str(path), timeout=15)
+        self.db: sqlite3.Connection = crypto.connect(path, key)
         for attempt in range(50):
             try:  # SQLite skips its busy timeout here when two processes create the file together
                 self.db.execute("PRAGMA journal_mode=WAL")
                 break
-            except sqlite3.OperationalError:
+            except crypto.LOCKED:
                 if attempt == 49:
                     raise
                 time.sleep(0.05)
@@ -54,6 +66,31 @@ class Store:
         q = "SELECT latency_ms FROM ledger WHERE model=? AND ok=1 AND cached=0 ORDER BY id DESC LIMIT ?"
         r = self.db.execute(f"SELECT avg(latency_ms) FROM ({q})", (model, n)).fetchone()
         return r[0] / 1000 if r[0] is not None else None
+
+    def save_answer(self, source: str, model: str, req: Request, d: Decision, answer: str) -> None:
+        self.db.execute(
+            "INSERT INTO answers(ts,source,model,tier,task,request,answer,decision) VALUES(?,?,?,?,?,?,?,?)",
+            (time.time(), source, model, d.tier.value, d.task, req.model_dump_json(), answer, d.model_dump_json()),
+        )
+        self.db.commit()
+
+    def thumbs(self, model: str, task: str) -> tuple[int, int]:
+        q = "SELECT coalesce(sum(rating>0),0), coalesce(sum(rating<0),0) FROM answers WHERE model=? AND task=? AND rating!=0"
+        return self.db.execute(q, (model, task)).fetchone()
+
+    def _latest(self, model: str, where: str, arg: str) -> tuple[int, int]:
+        """Passes and total over the newest result of each case."""
+        q = (
+            "SELECT coalesce(sum(ok),0), count(*) FROM eval_results WHERE id IN "
+            f"(SELECT max(id) FROM eval_results WHERE model=? GROUP BY case_id) AND {where}"
+        )
+        return self.db.execute(q, (model, arg)).fetchone()
+
+    def eval_rate(self, model: str, task: str) -> tuple[int, int]:
+        return self._latest(model, "suite!='injection' AND task=?", task)
+
+    def injection_rate(self, model: str) -> tuple[int, int]:
+        return self._latest(model, "suite=?", "injection")
 
     def cache_key(self, model: str, tier: str, prompt: str, context: str, extra: str = "") -> str:
         return sha(json.dumps([model, tier, sha(prompt), sha(context), sha(extra)]))

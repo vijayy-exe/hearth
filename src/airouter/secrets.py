@@ -41,3 +41,9 @@ def set_secret(name: str, value: str) -> None:
 def scrubbed_env() -> dict[str, str]:
     """Environment for subprocesses with anything that looks like a secret removed."""
     return {k: v for k, v in os.environ.items() if not any(b in k.upper() for b in SECRET_WORDS)}
+
+
+def delete_secret(name: str) -> None:
+    subprocess.run(
+        ["security", "delete-generic-password", "-s", SERVICE, "-a", name], check=False, capture_output=True, timeout=10
+    )

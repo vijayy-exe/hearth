@@ -4,24 +4,55 @@ import json
 import time
 from collections.abc import AsyncIterator, Mapping
 
-from ..classify.rules import classify_task
+from ..classify.rules import classify_task, only_summarizes
 from ..policy.engine import check, resolve_tier
-from ..providers.base import Provider, ProviderError
+from ..providers.base import Provider, ProviderError, messages
 from ..store.db import Store, sha
 from ..types import Decision, ModelEntry, Request, Tier, Usage
 
 ANSWER_TOKENS = 1024  # room kept free for the reply
 
 
+HARD_LIMIT = 45_000  # characters in one request
+INJECTION_GATE = 0.9
+MIN_INJECTION_CASES = 20
+
+
+class TooLong(ProviderError):
+    """Nothing can read this in one go. The message says what to do instead."""
+
+
 def estimate_tokens(req: Request) -> int:
-    """About three characters per token, which overestimates for English text."""
-    return req.chars() // 3 + 100
+    """About three characters per token of the real messages, which overestimates for English text."""
+    if req.chars() > HARD_LIMIT:
+        return req.chars() // 3
+    return sum(len(m["content"]) for m in messages(req)) // 3 + 50
 
 
-def score(m: ModelEntry, store: Store) -> float:
-    """Quality, minus up to 1.5 for a slow rolling average, minus up to 2 as quota runs out."""
-    slow = min((store.avg_latency(m.id) or 0) / 30, 1.5)
-    return m.quality - slow - 2 * (1 - store.headroom(m.id, m.daily_limit))
+def factors(m: ModelEntry, store: Store, task: str) -> dict[str, float]:
+    """Everything that ranks a model for a task. The score is the plain sum."""
+    f = {"quality": m.quality}
+    passed, total = store.eval_rate(m.id, task)
+    if total >= 3:  # 75 percent is neutral, from -1.5 at zero to +0.5 at full marks
+        f["evals"] = 2 * (passed / total - 0.75)
+    up, down = store.thumbs(m.id, task)
+    if up or down:  # one vote moves little, many agreeing votes approach 1
+        f["thumbs"] = (up - down) / (up + down + 5)
+    f["latency"] = -min((store.avg_latency(m.id) or 0) / 30, 1.5)
+    f["quota"] = -2 * (1 - store.headroom(m.id, m.daily_limit))
+    return {k: round(v, 2) + 0.0 for k, v in f.items()}
+
+
+def floor(m: ModelEntry, req: Request, store: Store) -> str | None:
+    """Models that hidden instructions can mislead only get to summarize untrusted text."""
+    if not req.has_untrusted or only_summarizes(req):
+        return None
+    if not m.handles_untrusted:
+        return "too easily misled by file text, it may only summarize it"
+    passed, total = store.injection_rate(m.id)
+    if total >= MIN_INJECTION_CASES and passed / total < INJECTION_GATE:
+        return f"failed the injection evals, {passed} of {total}"
+    return None
 
 
 def decide(
@@ -31,6 +62,7 @@ def decide(
     store: Store,
     default_tier: Tier = Tier.private,
     cloud_first: bool = False,
+    enforce_floor: bool = True,
 ) -> Decision:
     tier, task = resolve_tier(req, default_tier), classify_task(req)
     refused: dict[str, str] = {}
@@ -44,8 +76,12 @@ def decide(
             why = "cooling down"
         if not why and store.headroom(m.id, m.daily_limit) <= 0:
             why = "daily quota used"
-        if not why and task not in m.capabilities and task != "chat":
-            why = f"lacks capability {task}"
+        if not why and task not in m.capabilities and task not in ("chat", "summary"):
+            why = "input too long for this model" if task == "long" else f"lacks capability {task}"
+        if not why and enforce_floor:
+            why = floor(m, req, store)
+        if not why and req.chars() > HARD_LIMIT:
+            why = f"input too long, over {HARD_LIMIT} characters"
         if not why and m.max_context and need > m.max_context:
             why = f"input too long, about {need} tokens for a {m.max_context} token window"
         if why:
@@ -54,10 +90,24 @@ def decide(
             ok.append(m)
     if req.model and not refused and not ok:
         refused[req.model] = "not in the allowlist"
+    parts = {m.id: factors(m, store, task) for m in ok}
     # Local first, unless the user chose cloud first, which only ever applies to public questions.
     cloud = cloud_first and tier == Tier.public
-    ok.sort(key=lambda m: (m.local == cloud, -score(m, store)))
-    return Decision(tier=tier, task=task, candidates=[m.id for m in ok], refused=refused)
+    ok.sort(key=lambda m: (m.local == cloud, -sum(parts[m.id].values())))
+    return Decision(tier=tier, task=task, candidates=[m.id for m in ok], refused=refused, factors=parts)
+
+
+def refusal(req: Request, d: Decision) -> ProviderError:
+    long = [k for k, v in d.refused.items() if v.startswith("input too long")]
+    if long:
+        return TooLong(
+            f"This is {req.chars():,} characters, more than the models available for it can read at once. "
+            "Sending it anyway would silently drop part of it. Add --long (or /long in chat) and Hearth reads it "
+            "in pieces on this Mac, takes notes, then answers from the notes. That is slower and can miss detail.",
+            retryable=False,
+        )
+    reasons = "; ".join(f"{k}: {v}" for k, v in d.refused.items()) or "the allowlist is empty"
+    return ProviderError(f"no allowed model for this request. {reasons}", retryable=False)
 
 
 async def run(
@@ -70,11 +120,13 @@ async def run(
     default_tier: Tier = Tier.private,
     use_cache: bool = True,
     cloud_first: bool = False,
+    source: str = "",
+    enforce_floor: bool = True,
 ) -> AsyncIterator[str]:
-    d = decide(req, allow, max_age, store, default_tier, cloud_first)
+    """Stream an answer. A non empty source keeps the answer in history under that label."""
+    d = decide(req, allow, max_age, store, default_tier, cloud_first, enforce_floor)
     if not d.candidates:
-        reasons = "; ".join(f"{k}: {v}" for k, v in d.refused.items()) or "the allowlist is empty"
-        raise ProviderError(f"no allowed model for this request. {reasons}", retryable=False)
+        raise refusal(req, d)
     by_id = {m.id: m for m in allow}
     tries = d.candidates[: min(max_fallbacks, 2) + 1]
     for attempt, mid in enumerate(tries):
@@ -98,6 +150,8 @@ async def run(
 
         if use_cache and (hit := store.cache_get(key)) is not None:
             log(1, cached=1)
+            if source:
+                store.save_answer(source, mid, req, d, hit)
             yield hit
             return
         out: list[str] = []
@@ -128,6 +182,9 @@ async def run(
             log(0, "interrupted")
             raise
         store.record_use(mid, usage.remaining)
-        store.cache_put(key, "".join(out))
+        if use_cache:
+            store.cache_put(key, "".join(out))
         log(1)
+        if source:
+            store.save_answer(source, mid, req, d, "".join(out))
         return

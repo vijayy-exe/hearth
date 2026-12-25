@@ -1,0 +1,164 @@
+"""One process worth of state, and the helpers every command shares."""
+
+from __future__ import annotations
+
+import os
+import re
+import sys
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
+
+import typer
+
+from .config import find_config_dir, load_allowlist, load_policy, load_providers, mark_reviewed
+from .fileguard import read_text
+from .longread import take_notes
+from .policy.engine import days_left, hard_rule
+from .providers.base import Provider
+from .providers.gemini import GeminiProvider
+from .providers.ollama import OllamaProvider
+from .providers.openai_compat import OpenAICompatProvider
+from .router.router import run
+from .secrets import get_secret
+from .store import crypto, upkeep
+from .store.db import Store
+from .types import Request, Tier
+
+DB_KEY = "HEARTH_DB_KEY"
+BILLING_WARN_DAYS = 7
+app = typer.Typer(add_completion=False, help="Hearth: a local first, zero spend AI router.")
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def data_dir() -> Path:
+    return Path(os.environ.get("AIROUTER_DATA", Path.home() / ".local" / "share" / "ai-router"))
+
+
+def clean(text: str) -> str:
+    """Drop control characters so a model or file cannot drive the terminal."""
+    return CONTROL.sub("", text)
+
+
+def fail(msg: str, code: int = 1) -> typer.Exit:
+    typer.echo(f"error: {clean(msg)}", err=True)
+    return typer.Exit(code)
+
+
+def confirm(show: str) -> bool:
+    typer.echo(clean(show))
+    try:
+        with open("/dev/tty") as tty:  # approval comes from a person, never from piped input
+            typer.echo("Approve exactly this? Type yes: ", nl=False)
+            return tty.readline().strip().lower() == "yes"
+    except OSError:
+        return False
+
+
+class Session:
+    """Everything one process needs to route requests."""
+
+    def __init__(self) -> None:
+        try:
+            self.policy, self.providers_cfg = load_policy(), load_providers()
+            self.allow, self.max_age = load_allowlist()
+            self.ollama = OllamaProvider(**self.providers_cfg.get("ollama", {}))
+        except (OSError, ValueError) as e:
+            raise fail(f"config: {e}", 2) from e
+        self.providers: dict[str, Provider] = {
+            "ollama": self.ollama,
+            "gemini": GeminiProvider(**self.providers_cfg.get("gemini", {})),
+            "openai_compat": OpenAICompatProvider(),
+        }
+        self.cloud_first = self.policy.get("public_order") == "cloud_first"
+        self.default = Tier(self.policy.get("default_tier", "private"))
+        self.files = self.policy.get("files", {})
+        self.embed_model = self.policy.get("search", {}).get("embed_model", "")
+        self.save = bool(self.policy.get("history", {}).get("save", True))
+        path = data_dir() / "ai-router.db"
+        key = None
+        if crypto.is_encrypted(path) and not (key := get_secret(DB_KEY)):
+            raise fail(f"the database is encrypted and its key {DB_KEY} is not in the Keychain", 2)
+        try:
+            self.store = Store(path, key)
+            upkeep.prune(self.store, self.policy.get("retention", {}))
+        except (crypto.CryptoError, ValueError) as e:
+            raise fail(str(e), 2) from e
+
+    def read(self, path: Path, root: Path) -> str:
+        text = read_text(path, root, self.files.get("blocked"), int(self.files.get("max_bytes", 1_000_000)))
+        return f"# {path.name}\n{text}"
+
+    def stream(
+        self, req: Request, use_cache: bool = True, source: str = "", enforce_floor: bool = True
+    ) -> AsyncIterator[str]:
+        return run(
+            req,
+            self.allow,
+            self.providers,
+            self.store,
+            self.max_age,
+            self.policy["max_fallbacks"],
+            self.default,
+            use_cache,
+            self.cloud_first,
+            source if self.save else "",
+            enforce_floor,
+        )
+
+    async def answer(
+        self, req: Request, use_cache: bool = True, source: str = "ask", say: Callable[[str], None] = lambda _: None
+    ) -> AsyncIterator[str]:
+        """Stream an answer to a person, reading the context in pieces first when asked to."""
+        if req.long:
+            req = await take_notes(req, self.collect, say)
+            say("answering from the notes")
+        async for chunk in self.stream(req, use_cache, source):
+            yield chunk
+
+    async def show(self, req: Request, use_cache: bool = True) -> str:
+        out = []
+        async for chunk in self.answer(req, use_cache, say=lambda m: typer.echo(m, err=True)):
+            out.append(chunk)
+            sys.stdout.write(clean(chunk))
+            sys.stdout.flush()
+        print()
+        return "".join(out)
+
+    async def collect(self, req: Request, use_cache: bool = True) -> str:
+        return "".join([c async for c in self.stream(req, use_cache)])
+
+    async def embedder(self) -> str:
+        """The embedding model to use, or an empty string when none is set or it is not pulled yet."""
+        if not self.embed_model:
+            return ""
+        have = await self.ollama.installed()
+        return self.embed_model if {self.embed_model, f"{self.embed_model}:latest"} & have else ""
+
+    def billing(self) -> list[tuple[str, int | None]]:
+        """Enabled cloud models with the days left before they switch off."""
+        return [(m.id, days_left(m, self.max_age)) for m in self.allow if m.enabled and not m.local]
+
+    def billing_notice(self, within: int = BILLING_WARN_DAYS) -> str | None:
+        due = [(i, d) for i, d in self.billing() if d is None or d <= within]
+        if not due:
+            return None
+        text = ", ".join(f"{i} {'is off' if d is None or d < 0 else f'has {d} days left'}" for i, d in due)
+        return f"Billing check due: {text}. Run: ask billing confirm"
+
+    async def review(self) -> tuple[list[str], list[str]]:
+        """Renew local entries that Ollama confirms are installed. Cloud entries are never touched."""
+        have = await self.ollama.installed()
+        local = [m for m in self.allow if m.local and m.enabled]
+        good = [m.id for m in local if m.name in have and not hard_rule(m, Tier.private)]
+        if good:
+            mark_reviewed(find_config_dir() / "allowlist.toml", set(good))
+            self.store.audit("reviewed " + " ".join(good))
+            self.allow, self.max_age = load_allowlist()
+        return good, [m.id for m in local if m.id not in good]
+
+
+def tier_of(private: bool, internal: bool, public: bool) -> Tier | None:
+    picked = [t for t, on in ((Tier.private, private), (Tier.internal, internal), (Tier.public, public)) if on]
+    if len(picked) > 1:
+        raise fail("choose one of --private, --internal and --public", 2)
+    return picked[0] if picked else None

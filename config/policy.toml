@@ -9,7 +9,17 @@ max_bytes = 1000000
 blocked = []                      # extra blocked paths, added to the built in list in fileguard.py
 
 [search]
-embed_model = ""                  # optional local Ollama embedding model, blank means keyword search only
+embed_model = ""                  # local Ollama embedding model, blank means keyword search only
+rerank = false                    # true lets the chat model reorder results, a few seconds slower
+
+[history]
+save = true                       # keep questions and answers for ask why, thumbs and flags
+
+[retention]                       # days, 0 keeps for ever, the audit log is never pruned
+answers_days = 90
+cache_days = 30
+jobs_days = 30
+ledger_days = 0
 
 [approvals]                       # must stay true
 file_write = true

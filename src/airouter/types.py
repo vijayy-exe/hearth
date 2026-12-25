@@ -19,6 +19,12 @@ class Request(BaseModel):
     task: str | None = None  # chat, code, long, reasoning
     model: str | None = None  # explicit override (still policy checked)
     think: bool = False
+    long: bool = False  # read the context in pieces on this Mac first
+    untrusted: bool = False  # set when earlier turns carried file or pipe text
+
+    @property
+    def has_untrusted(self) -> bool:
+        return self.untrusted or bool(self.context)
 
     def chars(self) -> int:
         return len(self.prompt) + len(self.context) + sum(len(h["content"]) for h in self.history)
@@ -36,6 +42,11 @@ class ModelEntry(BaseModel):
     quality: float = 0  # relative rank, higher is preferred
     daily_limit: int = 0  # requests per day, 0 means unknown
     max_context: int = 0  # tokens, 0 means unknown
+    handles_untrusted: bool = False  # passed the injection evals, may answer questions about file text
+    no_train_url: str = ""  # vendor page that promises no training on this traffic
+    no_train_checked: str = ""  # date a person read it
+    billing_confirmed: str = ""  # date the account holder confirmed billing is off
+    billing_url: str = ""
 
     @property
     def name(self) -> str:
@@ -59,3 +70,4 @@ class Decision(BaseModel):
     task: str
     candidates: list[str]
     refused: dict[str, str] = Field(default_factory=dict)
+    factors: dict[str, dict[str, float]] = Field(default_factory=dict)  # what made up each score

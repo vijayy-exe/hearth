@@ -6,6 +6,7 @@ import pytest
 from typer.testing import CliRunner
 
 from airouter import cli, jobs, rag
+from airouter.providers.ollama import OllamaProvider
 from airouter.store.db import Store
 from airouter.types import Request
 
@@ -59,7 +60,7 @@ def test_chat_drops_history_when_going_public(monkeypatch):
 
     lines = iter(["my secret", "again", "/public", "hello", "/quit"])
     monkeypatch.setattr(cli.Session, "show", show)
-    monkeypatch.setattr(cli.OllamaProvider, "installed", installed)
+    monkeypatch.setattr(OllamaProvider, "installed", installed)
     monkeypatch.setattr("builtins.input", lambda _: next(lines))
     # Keep the review step away from the shipped config file.
     monkeypatch.setattr(cli, "check", lambda *a: None)
@@ -69,8 +70,10 @@ def test_chat_drops_history_when_going_public(monkeypatch):
 
 
 def test_every_command_has_working_help():
-    for name in ["ask", "chat", "docs", "index", "run", "apply", "delegate", "eval", "jobs", "logs", "audit"]:
-        assert runner.invoke(cli.app, [name, "--help"]).exit_code == 0
+    for name in [c.name or c.callback.__name__ for c in cli.app.registered_commands]:
+        assert runner.invoke(cli.app, [name.replace("_", "-") if name[0] != "_" else name, "--help"]).exit_code == 0, (
+            name
+        )
 
 
 def test_apply_and_run_refuse_without_approval(tmp_path, monkeypatch):
