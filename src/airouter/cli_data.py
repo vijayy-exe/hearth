@@ -50,7 +50,7 @@ def billing(action: str = typer.Argument("show", help="show or confirm")):
             else:
                 typer.echo(
                     f"{mid}: {left} days left, off after {date.today() + timedelta(days=left)}. "
-                    f"Last confirmed {m.billing_confirmed}"
+                    f"Last confirmed {m.reviewed if m.paid else m.billing_confirmed}"
                 )
         if not cloud:
             typer.echo("No cloud model is enabled.")
@@ -60,18 +60,26 @@ def billing(action: str = typer.Argument("show", help="show or confirm")):
     stamp = date.today().isoformat()
     for m in cloud:
         where = m.billing_url or "the vendor's billing page"
-        if not confirm(
-            f"{m.id}\nOpen {where} and check that there is no payment method and the plan is free.\n"
-            f"This records that you checked on {stamp} and keeps the model on for {s.max_age} days."
-        ):
+        if m.paid:
+            text = (
+                f"{m.id} charges your account.\nOpen {m.price_url} and check that the price is still ${m.price_in:g} in "
+                f"and ${m.price_out:g} out for a million tokens.\n"
+                f"This records that you checked on {stamp} and keeps the model on for {s.max_age} days."
+            )
+        else:
+            text = (
+                f"{m.id}\nOpen {where} and check that there is no payment method and the plan is free.\n"
+                f"This records that you checked on {stamp} and keeps the model on for {s.max_age} days."
+            )
+        if not confirm(text):
             typer.echo(f"{m.id}: not confirmed, nothing changed")
             continue
         try:
             path = find_config_dir() / "allowlist.toml"
-            set_fields(path, {m.id}, {"reviewed": stamp, "billing_confirmed": stamp})
+            set_fields(path, {m.id}, {"reviewed": stamp} if m.paid else {"reviewed": stamp, "billing_confirmed": stamp})
         except (OSError, ValueError) as e:
             raise fail(str(e)) from e
-        s.store.audit(f"billing confirmed off {m.id}")
+        s.store.audit(f"price checked {m.id}" if m.paid else f"billing confirmed off {m.id}")
         typer.echo(f"{m.id}: confirmed until {date.today() + timedelta(days=s.max_age)}")
 
 

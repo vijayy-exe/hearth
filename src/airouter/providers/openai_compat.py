@@ -12,7 +12,7 @@ from .base import STOPPED, ProviderError, messages, number, parse
 
 def _need(name: str) -> str:
     if not (value := get_secret(name)):
-        raise ProviderError(f"missing key {name}")
+        raise ProviderError(f"missing key {name}", charged=False)
     return value
 
 
@@ -25,12 +25,15 @@ class OpenAICompatProvider:
     async def stream(self, entry: ModelEntry, req: Request) -> AsyncIterator[str | Usage]:
         key = _need(entry.key_name)
         base = re.sub(r"\{(\w+)\}", lambda m: _need(m[1]), entry.base_url)
-        body = {
+        body: dict[str, object] = {
             "model": entry.name,
             "messages": messages(req),
             "stream": True,
             "stream_options": {"include_usage": True},
         }
+        if entry.paid:
+            body |= {"max_completion_tokens": entry.max_output, "store": False}
+            body["reasoning_effort"] = "high" if req.think else "medium"
         try:
             async with self.client.stream(
                 "POST", f"{base}/chat/completions", json=body, headers={"Authorization": f"Bearer {key}"}
@@ -39,9 +42,10 @@ class OpenAICompatProvider:
                 remaining = int(left) if left is not None else None
                 if r.status_code == 429:
                     wait = number(r.headers.get("retry-after"))
-                    raise ProviderError("rate limited", cooldown=60 if wait is None else wait, remaining=remaining)
+                    why = "rate limited, or the account has no credits" if entry.paid else "rate limited"
+                    raise ProviderError(why, cooldown=60 if wait is None else wait, remaining=remaining, charged=False)
                 if r.status_code != 200:
-                    raise ProviderError(f"http {r.status_code}", remaining=remaining)
+                    raise ProviderError(f"http {r.status_code}", remaining=remaining, charged=False)
                 usage, finished = Usage(remaining=remaining), False
                 async for line in r.aiter_lines():
                     if not line.startswith("data:"):
@@ -64,4 +68,5 @@ class OpenAICompatProvider:
                     raise ProviderError("stream ended early")
                 yield usage
         except httpx.HTTPError as e:
-            raise ProviderError(f"network: {e.__class__.__name__}") from e
+            sent = not isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout))
+            raise ProviderError(f"network: {e.__class__.__name__}", charged=sent) from e

@@ -63,7 +63,7 @@ def ask(
     internal: bool = typer.Option(False, "--internal", help="This Mac, or cloud models with a checked no train policy"),
     public: bool = typer.Option(False, "--public", help="Allow enabled free cloud models"),
     long: bool = typer.Option(False, "--long", help="Read very long input in pieces on this Mac first"),
-    model: str = typer.Option(None, "--model", help="Allowlist id"),
+    model: str = typer.Option(None, "--model", help="A model id or short name, like claude or gpt"),
     task: str = typer.Option(None, "--task", help="chat, code, reasoning or long"),
     think: bool = typer.Option(False, "--think", help="Let the model reason first (slower)"),
     notes: bool = typer.Option(False, "--notes", help="Include your saved notes"),
@@ -421,7 +421,7 @@ def config():
     typer.echo(find_config_dir())
 
 
-from . import chat, cli_data, cli_quality, cli_service, cli_setup, cli_talk  # noqa: F401  registers the remaining commands
+from . import chat, cli_data, cli_paid, cli_quality, cli_service, cli_setup, cli_talk  # noqa: F401  registers the remaining commands
 
 
 def route_args(args: list[str], interactive: bool) -> list[str]:

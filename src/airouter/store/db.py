@@ -29,6 +29,7 @@ CREATE INDEX IF NOT EXISTS ledger_model ON ledger(model, id);
 CREATE TABLE IF NOT EXISTS inbox(id INTEGER PRIMARY KEY, ts REAL, kind TEXT, payload TEXT, show TEXT, hash TEXT,
   pid INT, status TEXT DEFAULT 'waiting');
 CREATE TABLE IF NOT EXISTS projects(name TEXT PRIMARY KEY, body TEXT);
+CREATE TABLE IF NOT EXISTS spend(id INTEGER PRIMARY KEY, ts REAL, month TEXT, model TEXT, usd REAL, final INT DEFAULT 0);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 """
 
@@ -48,6 +49,10 @@ def sha(s: str) -> str:
 
 def today() -> str:
     return time.strftime("%Y-%m-%d", time.gmtime())
+
+
+def month() -> str:
+    return today()[:7]
 
 
 class Store:
@@ -151,6 +156,26 @@ class Store:
         if remaining is not None:
             return min(1.0, remaining / max(daily_limit, remaining + used, 1))
         return max(0.0, 1 - used / daily_limit) if daily_limit else 1.0
+
+    def spent(self) -> float:
+        """US dollars this month at paid vendors. Answers whose bill is unknown count at their highest price."""
+        return self.db.execute("SELECT coalesce(sum(usd),0.0) FROM spend WHERE month=?", (month(),)).fetchone()[0]
+
+    def reserve(self, model: str, usd: float, limit: float) -> int | None:
+        """Set the highest possible price aside before a paid call. None when it does not fit in the limit."""
+        self.db.commit()
+        self.db.execute("BEGIN IMMEDIATE")  # two processes must not both take the last of it
+        try:
+            if not self.spent() + usd <= limit:
+                return None
+            q = "INSERT INTO spend(ts,month,model,usd) VALUES(?,?,?,?)"
+            return self.db.execute(q, (time.time(), month(), model, usd)).lastrowid
+        finally:
+            self.db.commit()
+
+    def settle(self, held: int, usd: float) -> None:
+        self.db.execute("UPDATE spend SET usd=?, final=1 WHERE id=?", (usd, held))
+        self.db.commit()
 
     def set_cooldown(self, model: str, seconds: float) -> None:
         self.db.execute(

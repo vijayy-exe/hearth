@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 import re
 import tomllib
@@ -53,8 +54,29 @@ def load_toml(path: Path) -> dict:
 
 
 def load_allowlist(d: Path | None = None) -> tuple[list[ModelEntry], int]:
-    data = load_toml((d or find_config_dir()) / "allowlist.toml")
-    return [ModelEntry(**m) for m in data.get("model", [])], int(data.get("max_age_days", 30))
+    d = d or find_config_dir()
+    data = load_toml(d / "allowlist.toml")
+    policy = d / "policy.toml"
+    limit = check_policy(load_toml(policy))["paid"]["monthly_limit"] if policy.exists() else 0.0
+    models = [ModelEntry(**{**m, "spend_limit": limit if m.get("paid") else 0}) for m in data.get("model", [])]
+    return models, int(data.get("max_age_days", 30))
+
+
+def paid_catalogue() -> list[ModelEntry]:
+    """Paid models in use here, then the shipped ones that this settings folder does not have yet."""
+    here, _ = load_allowlist()
+    have = {m.id for m in here}
+    return [m for m in here if m.paid] + [m for m in load_allowlist(PROJECT_CONFIG)[0] if m.paid and m.id not in have]
+
+
+def add_shipped(path: Path, mid: str) -> None:
+    """Copy one entry from the shipped allowlist to the end of this one."""
+    text = path.read_text()
+    if any(m["id"] == mid for m in tomllib.loads(text).get("model", [])):
+        return
+    blocks = re.split(r"(?m)^(?=\[\[model\]\])", (PROJECT_CONFIG / "allowlist.toml").read_text())
+    block = next(b for b in blocks if re.search(rf'(?m)^id\s*=\s*"{re.escape(mid)}"', b))
+    replace_file(path, text.rstrip("\n") + "\n\n" + block.rstrip("\n") + "\n")
 
 
 def load_policy(d: Path | None = None) -> dict:
@@ -66,6 +88,10 @@ def check_policy(pol: dict) -> dict:
         raise ValueError("policy.toml: hedging and semantic_cache must stay false")
     if not all(pol.get("approvals", {}).values()):
         raise ValueError("policy.toml: approvals cannot be turned off")
+    limit = pol.setdefault("paid", {}).get("monthly_limit", 0)
+    if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not math.isfinite(limit) or limit < 0:
+        raise ValueError("policy.toml: paid.monthly_limit must be a number of US dollars, 0 or more")
+    pol["paid"]["monthly_limit"] = float(limit)
     pol["max_fallbacks"] = min(int(pol.get("max_fallbacks", 2)), 2)
     return pol
 

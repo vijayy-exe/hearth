@@ -50,16 +50,20 @@ async def run_all(s: Session, daemon: bool = True) -> list[Check]:
     due = dict(s.billing())
     for m in (x for x in s.allow if not x.local):
         if not m.enabled:
-            add(m.id, None, "disabled")
+            if not m.paid:
+                add(m.id, None, "disabled")
             continue
         key, left = m.key_name or "GEMINI_API_KEY", due[m.id]
         if not secrets.get_secret(key):
             add(m.id, False, f"key {key} is missing", f"ask set-key {key}")
         elif left is None or left < 0:
-            add(m.id, False, "off, the billing check is overdue", "ask billing confirm")
+            add(m.id, False, "off, the price or billing check is overdue", "ask billing confirm")
         elif why := check(m, m.tiers[0], s.max_age):
             add(m.id, False, why, "check its entry in config/allowlist.toml")
         else:
+            if m.paid:
+                add(m.id, True, f"ready, ${s.store.spent():.2f} of ${m.spend_limit:.2f} used this month")
+                continue
             add(m.id, True, f"ready, {left} days until the billing check")
     free = shutil.disk_usage(data_dir()).free / 1e9
     add("disk space", free > 5, f"{free:.0f} GB free", "free some space, models and swap need it")

@@ -8,6 +8,7 @@
   <a class="tile" href="/activity?days={{ n }}"><span>Tokens</span><strong>{{ "{:,}".format(o.tokens_in + o.tokens_out) }}</strong><small>{{ "{:,}".format(o.tokens_in) }} in, {{ "{:,}".format(o.tokens_out) }} out</small></a>
   <a class="tile" href="/activity?days={{ n }}&only=failed"><span>Failures</span><strong>{{ o.failed }}</strong><small>{% if o.failed %}see each one{% else %}none{% endif %}</small></a>
   <a class="tile" href="/settings#price"><span>Paid cost avoided, estimate</span>{% if o.saved is not none %}<strong>${{ "%.2f"|format(o.saved) }}</strong><small>at ${{ o.price[0] }} in, ${{ o.price[1] }} out per million{% if o.price[2] %}, {{ o.price[2] }}{% endif %}</small>{% else %}<strong>Not set</strong><small>enter a price to compare with</small>{% endif %}</a>
+  {% if o.limit or o.spent %}<a class="tile" href="/models"><span>Paid models this month</span><strong>${{ "%.2f"|format(o.spent) }}</strong><small>of ${{ "%.2f"|format(o.limit) }}, then they stop</small></a>{% endif %}
 </div>
 <section class="card"><h2>Requests per day</h2>
 <p class="legend"><i class="s1"></i>On this Mac <i class="s2"></i>Cloud <i class="s3"></i>Cache</p>
@@ -21,7 +22,7 @@
 <h3><a href="/activity?days=1&model={{ q.id|urlencode }}">{{ q.id|name }}</a></h3>{{ q.meter }}
 <p>{{ q.used }} used{% if q.limit %} of {{ q.limit }}{% endif %}{% if q.remaining is not none %}, {{ q.remaining }} left by the vendor's count{% endif %}. Our count restarts at {{ q.reset }}.
 {% if q.cooldown %}<br>⏸ Resting for {{ q.cooldown }} s after a limit or failure.{% endif %}
-<br>{% if q.left is none or q.left < 0 %}✕ Off until the billing check is confirmed.{% else %}Billing check in {{ q.left }} days.{% endif %}</p>
+<br>{% if q.left is none or q.left < 0 %}✕ Off until the billing check is confirmed.{% else %}{{ "Price" if q.paid else "Billing" }} check in {{ q.left }} days.{% endif %}</p>
 {% else %}<p class="dim">No cloud model is on.</p>{% endfor %}</section>
 <section class="card"><h2>Typical answer time</h2>
 <table>{% for ms, m, count in o.speed %}<tr><td><a href="/activity?days={{ n }}&model={{ m|urlencode }}">{{ m|name }}</a></td><td class="num">{{ ms|secs }}</td><td class="num dim">{{ count }} answer{{ "s" if count != 1 }}</td></tr>{% else %}<tr><td class="dim">No answers in this period.</td></tr>{% endfor %}</table>

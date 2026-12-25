@@ -293,6 +293,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 folders=folders,
                 projects=projects.every(s.store),
                 models=[m for m in s.allow if m.enabled],
+                spent=s.store.spent(),
                 saving=s.save,
             )
 
@@ -413,9 +414,9 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 s.store.audit(f"disabled {mid}")
                 said = f"{mid} is off. To turn it on again, set enabled = true in {path}"
             elif action == "reviewed":
-                fields = {"reviewed": stamp} if m.local else {"reviewed": stamp, "billing_confirmed": stamp}
+                fields = {"reviewed": stamp} if m.local or m.paid else {"reviewed": stamp, "billing_confirmed": stamp}
                 set_fields(path, {mid}, fields)
-                s.store.audit(f"reviewed {mid}" if m.local else f"billing confirmed off {mid}")
+                s.store.audit(f"reviewed {mid}" if m.local or m.paid else f"billing confirmed off {mid}")
                 said = f"{mid} is reviewed for {s.max_age} days."
             elif action == "verify":
                 if not data.model_row(s, m, None)["can_verify"]:

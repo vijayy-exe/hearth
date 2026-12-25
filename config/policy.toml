@@ -4,6 +4,9 @@ max_fallbacks = 2                 # same tier only, never after partial streamin
 hedging = false                   # must stay false
 semantic_cache = false            # must stay false
 
+[paid]
+monthly_limit = 0                 # US dollars a month for all paid models together, 0 keeps them off
+
 [files]
 max_bytes = 1000000
 blocked = []                      # extra blocked paths, added to the built in list in fileguard.py

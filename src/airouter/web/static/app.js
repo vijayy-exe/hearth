@@ -87,9 +87,17 @@ if (chat) {
     internal: "Internal: this Mac, or a cloud model with a checked no train policy.",
     public: "Public: may go to a free cloud model, and its vendor may keep what you send.",
   };
-  const showTier = () => { $("#tier-note").textContent = NOTES[tier.value] + (chat.locked ? " Fixed for this conversation." : ""); tier.disabled = chat.locked; };
+  const showTier = () => {
+    const pick = $("#model").selectedOptions[0]?.dataset || {};
+    let note = NOTES[tier.value] + (chat.locked ? " Fixed for this conversation." : "");
+    if (pick.kind && pick.kind !== "mac" && tier.value === "private")
+      note = "This model is not on this Mac, so it cannot see private questions. " + (chat.locked ? "Start a new chat with the public tier to use it." : "Choose the public tier to use it.");
+    else if (pick.note) note = "Goes to the model's vendor. " + pick.note;
+    $("#tier-note").textContent = note;
+    tier.disabled = chat.locked;
+  };
   showTier();
-  tier.onchange = showTier;
+  tier.onchange = $("#model").onchange = showTier;
   $("#project")?.addEventListener("change", (e) => {
     const t = e.target.selectedOptions[0].dataset.tier;
     if (t && !chat.locked) { tier.value = t; showTier(); }

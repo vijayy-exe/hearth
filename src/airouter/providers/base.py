@@ -16,9 +16,17 @@ STOPPED = "\n[stopped at the length limit]"
 
 
 class ProviderError(Exception):
-    def __init__(self, msg: str, retryable: bool = True, cooldown: float = 0, remaining: int | None = None):
+    def __init__(
+        self,
+        msg: str,
+        retryable: bool = True,
+        cooldown: float = 0,
+        remaining: int | None = None,
+        charged: bool = True,
+    ):
         super().__init__(msg)
         self.retryable, self.cooldown, self.remaining = retryable, cooldown, remaining
+        self.charged = charged  # False only when a paid vendor certainly did not bill this
         self.partial_model = ""  # set when this model had already started to answer
 
 

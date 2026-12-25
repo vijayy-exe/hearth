@@ -50,6 +50,13 @@ class ModelEntry(BaseModel):
     no_train_checked: str = ""  # date a person read it
     billing_confirmed: str = ""  # date the account holder confirmed billing is off
     billing_url: str = ""
+    aliases: list[str] = Field(default_factory=list)  # short names for --model
+    paid: bool = False  # charges the account holder for each answer
+    price_in: float = 0  # US dollars for a million tokens, the highest rate that can apply
+    price_out: float = 0
+    price_url: str = ""
+    max_output: int = 0  # tokens, thinking included
+    spend_limit: float = 0  # US dollars a month for all paid models, always taken from policy.toml
 
     @property
     def name(self) -> str:

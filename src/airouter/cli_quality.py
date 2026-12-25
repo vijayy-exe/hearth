@@ -10,6 +10,7 @@ import typer
 
 from . import evals, feedback
 from .config import load_toml
+from .policy.engine import find_model
 from .providers.base import ProviderError
 from .rag import Index, rerank
 from .router.router import INJECTION_GATE, MIN_INJECTION_CASES, decide
@@ -147,9 +148,12 @@ def eval_cmd(
     cases = [c for c in evals.load_cases(evals.EVAL_DIR, s.store) if not suite or c.suite == suite]
     if not cases:
         raise fail(f"no cases in suite {suite}", 2)
-    chosen = [m for m in s.allow if (m.id == model if model else m.local and m.enabled)]
+    wanted = find_model(model, s.allow) if model else None
+    chosen = [m for m in s.allow if (m.id == wanted if wanted else m.local and m.enabled)]
     if not chosen:
         raise fail(f"{model} is not in the allowlist", 2)
+    if any(m.paid for m in chosen):
+        typer.echo(f"These questions are charged to your account. ${s.store.spent():.2f} spent this month so far.")
     rev = evals.revision()
 
     def store(mid: str, c: evals.Case, task: str, why: str | None, ms: float) -> None:

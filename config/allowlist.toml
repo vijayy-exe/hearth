@@ -1,4 +1,5 @@
-# ZERO SPEND ALLOWLIST. Only models listed here AND enabled AND not stale may be called.
+# ALLOWLIST. Only models listed here AND enabled AND not stale may be called. Nothing here costs money unless you turn
+# on a paid model at the end of this file AND set a monthly limit.
 # These are the shipped defaults. `ask init` copies them to ~/.config/hearth, where your own dates and choices live.
 # Local models: `ask review` confirms with Ollama that they are installed, then renews the date.
 # Cloud models: IDs were seen on public vendor pages on 2026-12-25. Your account limits were NOT checked.
@@ -86,3 +87,113 @@ capabilities = ["chat", "code"]
 quality = 3
 enabled = false
 reviewed = ""
+
+# PAID MODELS. They charge YOUR account for each answer and use your own API key. Prices are US dollars for a million
+# tokens, read on 2026-12-25. Hearth uses one only when you name it, only for public questions, and stops before the
+# monthly limit in policy.toml. Turn one on with: ask paid on claude. A Claude or ChatGPT subscription is not an API key.
+# OpenAI prices here include its cache write rate, 1.25 times input, which it can apply by itself.
+
+[[model]]
+id = "anthropic/claude-opus-5-6"
+aliases = ["claude", "opus"]
+provider = "anthropic"
+key_name = "ANTHROPIC_API_KEY"
+paid = true
+price_in = 4
+price_out = 20
+price_url = "https://platform.claude.com/docs/en/about-claude/pricing"
+max_output = 16000
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 6
+enabled = false
+reviewed = ""
+billing_url = "https://platform.claude.com/settings/billing"
+
+[[model]]
+id = "anthropic/claude-sonnet-5-6"
+aliases = ["sonnet"]
+provider = "anthropic"
+key_name = "ANTHROPIC_API_KEY"
+paid = true
+price_in = 2
+price_out = 10
+price_url = "https://platform.claude.com/docs/en/about-claude/pricing"
+max_output = 16000
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 5
+enabled = false
+reviewed = ""
+billing_url = "https://platform.claude.com/settings/billing"
+
+[[model]]
+id = "anthropic/claude-haiku-5-5"
+aliases = ["haiku"]
+provider = "anthropic"
+key_name = "ANTHROPIC_API_KEY"
+paid = true
+price_in = 0.1
+price_out = 0.5
+price_url = "https://platform.claude.com/docs/en/about-claude/pricing"
+max_output = 16000
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 4
+enabled = false
+reviewed = ""
+billing_url = "https://platform.claude.com/settings/billing"
+
+[[model]]
+id = "openai/gpt-6.3-astra"
+aliases = ["astra"]
+provider = "openai_compat"
+base_url = "https://api.openai.com/v1"
+key_name = "OPENAI_API_KEY"
+paid = true
+price_in = 10
+price_out = 40
+price_url = "https://developers.openai.com/api/docs/pricing"
+max_output = 16000
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 6
+enabled = false
+reviewed = ""
+billing_url = "https://platform.openai.com/settings/organization/billing"
+
+[[model]]
+id = "openai/gpt-6.2-sol"
+aliases = ["gpt", "sol"]
+provider = "openai_compat"
+base_url = "https://api.openai.com/v1"
+key_name = "OPENAI_API_KEY"
+paid = true
+price_in = 2.5
+price_out = 10
+price_url = "https://developers.openai.com/api/docs/pricing"
+max_output = 16000
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 5
+enabled = false
+reviewed = ""
+billing_url = "https://platform.openai.com/settings/organization/billing"
+
+[[model]]
+id = "openai/gpt-6-luna"
+aliases = ["luna"]
+provider = "openai_compat"
+base_url = "https://api.openai.com/v1"
+key_name = "OPENAI_API_KEY"
+paid = true
+price_in = 0.125
+price_out = 0.5
+price_url = "https://developers.openai.com/api/docs/pricing"
+max_output = 16000
+tiers = ["public"]
+capabilities = ["chat", "code", "reasoning", "long"]
+quality = 4
+enabled = false
+reviewed = ""
+billing_url = "https://platform.openai.com/settings/organization/billing"

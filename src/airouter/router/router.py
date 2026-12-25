@@ -5,7 +5,7 @@ import time
 from collections.abc import AsyncIterator, Mapping
 
 from ..classify.rules import classify_task, only_summarizes
-from ..policy.engine import check, resolve_tier
+from ..policy.engine import PAID_BYTES, check, cost, find_model, input_bytes, resolve_tier, worst_cost
 from ..providers.base import Provider, ProviderError, messages
 from ..store.db import Store, sha
 from ..types import Decision, ModelEntry, Request, Tier, Usage
@@ -49,11 +49,28 @@ def floor(m: ModelEntry, req: Request, store: Store) -> str | None:
     """Models that hidden instructions can mislead only get to summarize untrusted text."""
     if not req.has_untrusted or only_summarizes(req):
         return None
-    if not m.handles_untrusted:
-        return "too easily misled by file text, it may only summarize it"
     passed, total = store.injection_rate(m.id)
+    if m.paid and not m.handles_untrusted and total < MIN_INJECTION_CASES:
+        return f"not tested with misleading file text yet, run: ask eval --suite injection --model {m.id}"
+    if not m.paid and not m.handles_untrusted:
+        return "too easily misled by file text, it may only summarize it"
     if total >= MIN_INJECTION_CASES and passed / total < INJECTION_GATE:
         return f"failed the injection evals, {passed} of {total}"
+    return None
+
+
+def paid_rule(m: ModelEntry, req: Request, store: Store) -> str | None:
+    """A paid model answers only when it was named, and only if its highest possible price fits in the limit."""
+    if not req.model:
+        return "it charges your account, so it is used only when you pick it"
+    if input_bytes(req) > PAID_BYTES:
+        return "input too long for a paid model"
+    worst, left = worst_cost(m, req), max(0.0, m.spend_limit - store.spent())
+    if worst > left:
+        return (
+            f"monthly limit: this could cost up to ${worst:.2f} and ${left:.2f} of ${m.spend_limit:.2f} is left. "
+            "Raise it with: ask paid limit"
+        )
     return None
 
 
@@ -70,10 +87,13 @@ def decide(
     refused: dict[str, str] = {}
     ok: list[ModelEntry] = []
     need = estimate_tokens(req) + ANSWER_TOKENS
+    wanted = find_model(req.model, allow) if req.model else None
     for m in allow:
-        if req.model and m.id != req.model:
+        if wanted and m.id != wanted:
             continue
         why = check(m, tier, max_age)
+        if not why and m.paid:
+            why = paid_rule(m, req, store)
         if not why and store.in_cooldown(m.id):
             why = "cooling down"
         if not why and store.headroom(m.id, m.daily_limit) <= 0:
@@ -156,6 +176,11 @@ async def run(
                 store.save_answer(source, mid, req, d, hit)
             yield hit
             return
+        held = None
+        if entry.paid:
+            held = store.reserve(mid, worst_cost(entry, req), entry.spend_limit)
+            if held is None:  # another process took it since the decision
+                raise ProviderError("the monthly limit for paid models is reached", retryable=False)
         out: list[str] = []
         if not entry.local:
             store.audit(f"external_call {mid} {d.tier.value} {sha(req.prompt)}")
@@ -170,6 +195,10 @@ async def run(
             if not sent:
                 raise ProviderError("empty answer")
         except ProviderError as e:
+            if held and not e.charged and not sent:
+                store.settle(held, 0)
+            elif held:
+                e.retryable = False  # a second try could be billed as well
             usage.remaining = e.remaining if usage.remaining is None else usage.remaining
             store.record_use(mid, usage.remaining)
             log(0, str(e))
@@ -185,6 +214,8 @@ async def run(
             store.record_use(mid)
             log(0, "interrupted")
             raise
+        if held and usage.tokens_in and usage.tokens_out:
+            store.settle(held, cost(entry, usage.tokens_in, usage.tokens_out))
         store.record_use(mid, usage.remaining)
         if use_cache:
             store.cache_put(key, "".join(out))

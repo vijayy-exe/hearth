@@ -122,6 +122,7 @@ def init(check: bool = typer.Option(False, "--check", help="Only look, change no
         say(bool(good), f"{len(good)} local models ready" if good else "no local model is ready")
 
     cloud_setup()
+    say(None, "Have a Claude or OpenAI API account? Add it later with: ask paid on claude, or: ask paid on gpt")
     if service.agent_path().exists() or yes("Start Hearth at login and when it is used? This adds a login item."):
         try:
             service.install_agent()
@@ -138,7 +139,7 @@ def init(check: bool = typer.Option(False, "--check", help="Only look, change no
 def cloud_setup() -> None:
     """Offer each cloud model that is off. Hearth works without any of them."""
     allow, _ = load_allowlist()
-    waiting = [m for m in allow if not m.local and not m.enabled]
+    waiting = [m for m in allow if not m.local and not m.enabled and not m.paid]
     if not waiting or not yes("Set up a free cloud model for questions you mark public?"):
         say(None, "cloud models unchanged. Hearth works without them")
         return

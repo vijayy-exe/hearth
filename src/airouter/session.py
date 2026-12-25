@@ -13,6 +13,7 @@ from .config import data_dir, db_path, find_config_dir, load_allowlist, load_pol
 from .fileguard import read_text
 from .longread import take_notes
 from .policy.engine import days_left, hard_rule
+from .providers.anthropic import AnthropicProvider
 from .providers.base import Provider
 from .providers.gemini import GeminiProvider
 from .providers.ollama import OllamaProvider
@@ -26,7 +27,7 @@ from .types import Request, Tier
 
 DB_KEY = "HEARTH_DB_KEY"
 BILLING_WARN_DAYS = 7
-app = typer.Typer(add_completion=False, help="Hearth: a local first, zero spend AI router.")
+app = typer.Typer(add_completion=False, help="Hearth: a private AI assistant that runs on this Mac.")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
@@ -78,6 +79,7 @@ class Session:
             "ollama": self.ollama,
             "gemini": GeminiProvider(**self.providers_cfg.get("gemini", {})),
             "openai_compat": OpenAICompatProvider(),
+            "anthropic": AnthropicProvider(),
         }
         self.cloud_first = self.policy.get("public_order") == "cloud_first"
         self.default = Tier(self.policy.get("default_tier", "private"))
@@ -177,7 +179,7 @@ class Session:
         return self.embed_model if {self.embed_model, f"{self.embed_model}:latest"} & have else ""
 
     def billing(self) -> list[tuple[str, int | None]]:
-        """Enabled cloud models with the days left before they switch off."""
+        """Enabled cloud models, paid ones too, with the days left before they switch off."""
         return [(m.id, days_left(m, self.max_age)) for m in self.allow if m.enabled and not m.local]
 
     def billing_notice(self, within: int = BILLING_WARN_DAYS) -> str | None:

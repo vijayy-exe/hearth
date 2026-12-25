@@ -15,6 +15,7 @@ dependencies = [
     "uvicorn>=0.40,<1",
     "jinja2>=3.1,<4",
     "markdown-it-py>=4,<5",
+    "anthropic>=2.25,<3",
 ]
 
 [project.scripts]

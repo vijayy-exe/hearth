@@ -46,6 +46,8 @@ def overview(s: Session, days: int) -> dict:
     names = [(date.today() - timedelta(days=days - 1 - i)).isoformat() for i in range(days)]
     at = {n: i for i, n in enumerate(names)}
     local, cloud, cached = [0] * days, [0] * days, [0] * days
+    free_in = free_out = 0  # answers that cost nothing
+    paid = {m.id for m in s.allow if m.paid}
     tin = tout = failed = 0
     speed: dict[str, list[int]] = {}
     for ts, model, ti, to, ms, ok, hit in rows:
@@ -57,6 +59,9 @@ def overview(s: Session, days: int) -> dict:
         if not hit:
             tin += ti or 0
             tout += to or 0
+            if model not in paid:
+                free_in += ti or 0
+                free_out += to or 0
             if ok and ms:
                 speed.setdefault(model, []).append(ms)
     price = s.policy.get("overview", {})
@@ -74,8 +79,10 @@ def overview(s: Session, days: int) -> dict:
         "tokens_in": tin,
         "tokens_out": tout,
         "failed": failed,
-        "saved": (tin * pin + tout * pout) / 1e6 if pin or pout else None,
+        "saved": (free_in * pin + free_out * pout) / 1e6 if pin or pout else None,
         "price": (pin, pout, price.get("price_source", "")),
+        "limit": s.policy["paid"]["monthly_limit"],
+        "spent": s.store.spent(),
         "speed": sorted((median(v), m, len(v)) for m, v in speed.items()),
     }
 
@@ -105,6 +112,7 @@ def quotas(s: Session) -> list[dict]:
                 "reset": reset.strftime("%H:%M"),
                 "cooldown": wait,
                 "left": days_left(m, s.max_age),
+                "paid": m.paid,
             }
         )
     return out

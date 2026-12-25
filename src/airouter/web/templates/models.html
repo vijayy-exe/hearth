@@ -3,14 +3,14 @@
 <header><h1>Models</h1></header>
 {% if not ollama %}<p class="note warn">⚠ Ollama is not running, so local models cannot answer. Open the Ollama app.</p>{% endif %}
 <div class="scroll"><table class="list"><tr><th>Model</th><th>State</th><th>Tiers</th><th class="num">Quality</th><th class="num">Evals</th><th class="num">Injection</th><th class="num">Time</th><th>Next check</th><th></th></tr>
-{% for r in rows %}<tr><th scope="row">{{ r.m.id|name }}<br><small class="dim">{{ r.m.id.split("/")[0] }}</small></th>
+{% for r in rows %}<tr><th scope="row">{{ r.m.id|name }}<br><small class="dim">{{ r.m.id.split("/")[0] }}{% if r.m.paid %}, paid: ${{ "%g"|format(r.m.price_in) }} in, ${{ "%g"|format(r.m.price_out) }} out{% endif %}</small></th>
 <td class="state {{ r.state if r.state != 'off' else 'info' }}">{{ {"ok": "✓ ready", "fix": "✕ " ~ r.why, "off": "· off"}[r.state] }}</td>
 <td>{{ r.m.tiers|map(attribute="value")|join(", ") }}</td><td class="num">{{ r.m.quality }}</td>
 <td class="num">{% if r.evals[1] %}<a href="/evals">{{ r.evals[0] }}/{{ r.evals[1] }}</a>{% else %}–{% endif %}</td><td class="num">{% if r.injection[1] %}<a href="/evals">{{ r.injection[0] }}/{{ r.injection[1] }}</a>{% else %}–{% endif %}</td>
 <td class="num"><a href="/activity?days=90&model={{ r.m.id|urlencode }}">{{ r.latency|secs }}</a></td><td>{% if r.m.local or not r.m.enabled %}–{% elif r.left is none or r.left < 0 %}overdue{% else %}{{ r.left }} days{% endif %}</td>
 <td class="acts">{% if r.m.enabled %}
-{% if r.can_verify %}<form hx-post="/models/verify" hx-disabled-elt="find button"><input type="hidden" name="id" value="{{ r.m.id }}"><button class="quiet" title="Sends one short test question{% if not r.m.local %}, which counts toward the free limit{% endif %}">Verify now</button></form>{% endif %}
-<form hx-post="/models/reviewed" hx-confirm="{% if r.m.local %}Mark {{ r.m.id }} as reviewed today?{% else %}Only confirm this if you looked today at {{ r.m.billing_url or "the vendor's billing page" }} and there is no payment method and the plan is free. {{ r.m.id }} then stays on.{% endif %}"><input type="hidden" name="id" value="{{ r.m.id }}"><button class="quiet">Mark reviewed</button></form>
+{% if r.can_verify %}<form hx-post="/models/verify" hx-disabled-elt="find button"><input type="hidden" name="id" value="{{ r.m.id }}"><button class="quiet" title="Sends one short test question{% if not r.m.local %}, which {{ "charges your account a little" if r.m.paid else "counts toward the free limit" }}{% endif %}">Verify now</button></form>{% endif %}
+<form hx-post="/models/reviewed" hx-confirm="{% if r.m.local %}Mark {{ r.m.id }} as reviewed today?{% elif r.m.paid %}Only confirm this if you looked today at {{ r.m.price_url }} and the price is still ${{ "%g"|format(r.m.price_in) }} in and ${{ "%g"|format(r.m.price_out) }} out.{% else %}Only confirm this if you looked today at {{ r.m.billing_url or "the vendor's billing page" }} and there is no payment method and the plan is free. {{ r.m.id }} then stays on.{% endif %}"><input type="hidden" name="id" value="{{ r.m.id }}"><button class="quiet">Mark reviewed</button></form>
 <form hx-post="/models/disable" hx-confirm="Turn off {{ r.m.id }}? You turn it on again in allowlist.toml."><input type="hidden" name="id" value="{{ r.m.id }}"><button class="quiet">Disable</button></form>{% endif %}</td></tr>{% endfor %}</table></div>
-<p class="dim">Turning a model on is done by hand in <code>config/allowlist.toml</code>, after reading the vendor's current limits.</p>
+<p class="dim">Turning a model on is done by hand in <code>config/allowlist.toml</code>, after reading the vendor's current limits. Paid models are turned on in a terminal with <code>ask paid on claude</code>.</p>
 {% endblock %}
