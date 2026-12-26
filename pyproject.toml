@@ -1,6 +1,6 @@
 [project]
 name = "hearth"
-version = "1.4.5"
+version = "1.5.0"
 description = "Hearth: a private AI assistant for one Mac, with local models, a terminal command and a dashboard"
 readme = "README.md"
 license = "MIT"

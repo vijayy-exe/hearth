@@ -2,6 +2,12 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.5.0, 2026-12-26
+
+Added
+- A question that holds what looks like a key or password is never sent to a cloud model, free or paid. A model on this
+  Mac answers it instead. This covers the question, files, notes and earlier turns, and tasks for other coding tools
+
 ## 1.4.5, 2026-12-26
 
 Fixed

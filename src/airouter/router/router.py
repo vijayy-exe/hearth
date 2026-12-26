@@ -5,6 +5,7 @@ import time
 from collections.abc import AsyncIterator, Mapping
 
 from ..classify.rules import classify_task, only_summarizes
+from ..policy import keyscan
 from ..policy.engine import PAID_BYTES, check, cost, find_model, input_bytes, resolve_tier, worst_cost
 from ..providers.base import Provider, ProviderError, messages
 from ..store.db import Store, sha
@@ -74,6 +75,10 @@ def paid_rule(m: ModelEntry, req: Request, store: Store) -> str | None:
     return None
 
 
+def secret_in(req: Request) -> str | None:
+    return keyscan.found("\n".join([req.prompt, req.context, req.notes, *(h["content"] for h in req.history)]))
+
+
 def decide(
     req: Request,
     allow: list[ModelEntry],
@@ -88,10 +93,15 @@ def decide(
     ok: list[ModelEntry] = []
     need = estimate_tokens(req) + ANSWER_TOKENS
     wanted = find_model(req.model, allow) if req.model else None
+    secret: list[str | None] = []  # looked for once, and only if a cloud model could be used
     for m in allow:
         if wanted and m.id != wanted:
             continue
         why = check(m, tier, max_age)
+        if not why and not m.local:
+            secret = secret or [secret_in(req)]
+            if secret[0]:
+                why = f"this holds what looks like {secret[0]}, so it stays on this Mac"
         if not why and m.paid:
             why = paid_rule(m, req, store)
         if not why and store.in_cooldown(m.id):

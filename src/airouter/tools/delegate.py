@@ -9,6 +9,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from ..config import load_toml
+from ..policy import keyscan
 from ..policy.engine import is_fresh
 from ..secrets import scrubbed_env
 from ..types import ModelEntry, Tier
@@ -59,6 +60,8 @@ def payload(d: Delegate, task: str, repo: Path) -> dict:
     """What gets approved. The commit is part of it, so new commits need a new approval."""
     if task.startswith("-"):
         raise NotApproved("a task cannot start with a dash, the tool could read it as an option")
+    if what := keyscan.found(task):
+        raise NotApproved(f"the task holds what looks like {what}, so it is not sent. Take it out first")
     root, commit = _git(repo, "rev-parse", "--show-toplevel"), _git(repo, "rev-parse", "HEAD")
     return {"argv": [a.replace("{task}", task) for a in d.argv], "repo": root, "commit": commit}
 

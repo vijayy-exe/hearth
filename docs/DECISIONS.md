@@ -135,3 +135,11 @@
 - **Cloudflare gets no file or web text** until it passes the injection evals there.
 - **Weak terms are shown before a yes.** Free Gemini and the NVIDIA model on OpenRouter may use text to improve products.
 - **An answer length is sent to Cloudflare.** Its model page gives 256 tokens as the default, which cuts answers short.
+
+# Version 1.5 decisions, 2026-12-26
+- **Keys and passwords stay on this Mac.** The idea came from [traz](https://github.com/mithilgirish/traz), which hides
+  them before it saves anything. The code and patterns here are Hearth's own.
+- **The question is moved, not changed.** Hiding the key and sending the rest could still send a part of it, or change
+  what was asked. A model on this Mac answers the whole question instead.
+- **There is no switch to send it anyway.** A false alarm costs a slower answer, a miss can cost an account.
+- **For a task given to another coding tool, only the task text is checked,** not the repository that tool can read.

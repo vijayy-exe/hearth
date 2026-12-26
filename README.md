@@ -241,6 +241,8 @@ tested with a fake server and never with a paid account.
 - It was built and tested on a Mac with 8 GB of RAM. There, long input is slow and uses swap. Input that does not fit is refused rather than cut.
 - Document search uses keywords and, if you run `ollama pull nomic-embed-text`, meaning. On 24 questions about
   these docs at 1.1.0, the right passage was in the top six 20 times, against 13 with keywords only.
+- Hearth keeps text with keys or passwords away from cloud models, but it knows them by their shape or by the name beside
+  them. One without either can be missed, so take secrets out yourself.
 - It is for one person. See [what several users would need](docs/MULTI_USER.md).
 - Delegation to Claude Code and Antigravity is off and has never been run against the real tools. See it with
   `ask delegate "task" --dry-run`.

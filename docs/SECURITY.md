@@ -13,6 +13,7 @@ rest in private. One person maintains Hearth, so there is no promised answer tim
 | Stale, future or missing review disables | `is_fresh` | test_unverified_and_stale_models_refused, test_future_review_date_is_not_fresh |
 | Config cannot relax the hard rules | `hard_rule`, `load_policy` | test_hard_rules_beat_the_config, test_policy_cannot_be_loosened |
 | Config in the current directory ignored | config.py | test_config_in_current_directory_is_ignored |
+| No key or password goes to a cloud model | policy/keyscan.py, router `decide`, tools/delegate.py `payload` | test_a_key_never_goes_to_a_cloud_model, test_naming_the_model_does_not_get_a_key_out, test_a_task_with_a_key_is_not_delegated |
 | Unsure means private | `resolve_tier` | test_default_tier_is_private_when_unsure |
 | No leak via fallback | router `run` | test_private_failure_does_not_leak_to_cloud |
 | No leak via chat history | cli.py `chat` | test_chat_drops_history_when_going_public |
