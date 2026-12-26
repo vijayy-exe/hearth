@@ -6,16 +6,19 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 from test_web import Site, conf, ollama  # noqa: F401
 from typer.testing import CliRunner
 
 from airouter import cli, config
-from airouter.assistant import connect, desk, reminders, think, tick, when, write
+from airouter.assistant import connect, desk, reminders, sample, think, tick, when, write
 from airouter.assistant.model import Event, Mail
 from airouter.session import Session
 from airouter.types import Tier
+
+READ = connect.run  # conftest replaces it, so that no test reads real mail
 
 NOW = datetime(2026, 12, 23, 10, 0)  # a Wednesday
 go = CliRunner()
@@ -196,7 +199,7 @@ const base = {messageId: "m1", subject: "Hi", sender: "Priya N <priya@example.co
 const M = {running: () => RUNNING, inbox: {messages: list([one({...base, id: 7}), one({...base, id: 8, dateReceived: old}),
   one({...base, id: 9, content: "SECRET", allHeaders: ""})])},
   sentMailbox: {messages: list([{...one({...base, id: 5}), toRecipients: () => [one({address: "sam@example.com"})]}])}};
-run = () => JSON.stringify(readMail(M, {days: 14, known: ["9"], most: 50}));
+run = () => JSON.stringify(readMail(M, {days: 14, known: ["9"], most: 50, seconds: SECONDS}));
 """
 
 
@@ -204,9 +207,9 @@ run = () => JSON.stringify(readMail(M, {days: 14, known: ["9"], most: 50}));
 def test_helper_script_reads_only_what_it_should(tmp_path):
     src = connect.SCRIPT.read_text()
 
-    def run(running):
+    def run(running, seconds="30"):
         f = tmp_path / "t.js"
-        f.write_text(src + HARNESS.replace("RUNNING", running))
+        f.write_text(src + HARNESS.replace("RUNNING", running).replace("SECONDS", seconds))
         r = subprocess.run(
             ["osascript", "-l", "JavaScript", str(f)], check=False, capture_output=True, text=True, timeout=30
         )
@@ -220,6 +223,40 @@ def test_helper_script_reads_only_what_it_should(tmp_path):
     assert items["sent-5"].sent and items["sent-5"].to == ["sam@example.com"]
     assert next(m for m in got["items"] if m["id"] == "9")["text"] is None  # read before, so not read again
     assert run("false") == {"state": "closed"}
+    assert run("true", "-1") == {"state": "ok", "items": []}  # out of time, it keeps what it has
+
+
+# macOS answers on another thread. In an app, unlike in osascript, touching its objects there ends the program.
+THREADS = """
+let said = 0;
+const later = (f) => $.NSOperationQueue.alloc.init.addOperationWithBlock(f);
+const list = $([{title: "Call Ravi"}]);
+const fake = {
+  predicateForIncompleteRemindersWithDueDateStartingEndingCalendars: () => null,
+  fetchRemindersMatchingPredicateCompletion: (p, f) => later(() => f(list)),
+  requestFullAccessToRemindersWithCompletion: () => later(() => { said = 3; }), // the completion is never called
+};
+status = () => said;
+each = (list, f) => { const out = []; for (let i = 0; i < Number(list.count); i++) out.push(str(list.objectAtIndex(i).objectForKey("title"))); return out; };
+run = () => {
+  const args = ObjC.deepUnwrap($.NSProcessInfo.processInfo.arguments), began = Date.now();
+  const got = readReminders(fake, {ask: true});
+  $(JSON.stringify({...got, seconds: (Date.now() - began) / 1000})).writeToFileAtomicallyEncodingError(args[1], true, 4, null);
+};
+"""
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="needs osacompile")
+def test_helper_app_survives_answers_from_another_thread(tmp_path):
+    src = tmp_path / "t.js"
+    src.write_text(connect.SCRIPT.read_text() + THREADS)
+    app, out = tmp_path / "T.app", tmp_path / "out.json"
+    subprocess.run(["osacompile", "-l", "JavaScript", "-o", app, src], check=True, capture_output=True, timeout=30)
+    r = subprocess.run([app / "Contents/MacOS/applet", out], check=False, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-300:]
+    got = json.loads(out.read_text())
+    assert got["state"] == "ok" and got["items"] == ["Call Ravi"]
+    assert got["seconds"] < 5  # the yes was noticed at once
 
 
 def test_helper_script_can_only_read():
@@ -240,6 +277,68 @@ def test_helper_app_is_built_signed_and_says_what_it_does():
     assert subprocess.run(["codesign", "--verify", "--strict", app], check=False).returncode == 0
     before = app.stat().st_ino
     assert connect.build().stat().st_ino == before  # rebuilt only when it changes, or macOS would ask again
+
+
+def test_what_was_read_before_a_crash_or_a_stop_is_kept(monkeypatch):
+    monkeypatch.setattr(connect, "build", lambda: Path("x"))
+    config.data_dir().mkdir(parents=True, exist_ok=True)
+    job = {"calendar": True, "reminders": True, "mail": False}
+
+    def crash(app, folder, timeout):
+        Path(folder, "out.json").write_text('{"calendar": {"state": "ok", "items": []}}')
+
+    def hang(app, folder, timeout):
+        crash(app, folder, timeout)
+        raise subprocess.TimeoutExpired("open", timeout)
+
+    monkeypatch.setattr(connect, "_tool_open", crash)
+    assert READ(job) == {"calendar": {"state": "ok", "items": []}, "reminders": {"state": "failed"}}
+    monkeypatch.setattr(connect, "_tool_open", hang)
+    assert READ(job)["reminders"] == {"state": "slow"}
+    monkeypatch.setattr(connect, "_tool_open", lambda *a: None)
+    with pytest.raises(connect.HelperError, match="no answer"):
+        READ(job)
+
+
+def test_a_failed_read_is_shown_and_not_tried_again_at_once(conf, monkeypatch):  # noqa: F811
+    config.set_policy(conf / "policy.toml", {"assistant.enabled": True})
+    tries = []
+
+    def fail(job, timeout=0):
+        tries.append(1)
+        raise connect.HelperError("the helper app gave no answer")
+
+    monkeypatch.setattr(connect, "run", fail)
+    now = datetime.now()
+    tick(now)
+    tick(now)
+    assert len(tries) == 1
+    s = Session()
+    d = desk.Desk(s)
+    assert "gave no answer" in str(d.get("problems"))
+    d.put("tried", time.time() - 3600)
+    d.close()
+    tick(now)
+    assert len(tries) == 2
+
+
+async def test_read_again_can_ask_macos_since_an_update_resets_the_permission(conf, ollama, monkeypatch):  # noqa: F811
+    config.set_policy(conf / "policy.toml", {"assistant.enabled": True})
+    asked = []
+    monkeypatch.setattr(connect, "run", lambda job, timeout=0: asked.append(job["ask"]) or {})
+    await Site().post("/today/refresh")
+    assert asked == [True]
+    tick(datetime.now() + timedelta(days=1))
+    desk.refresh(Session())
+    assert asked[-1] is False  # in the background nothing pops up
+
+
+def test_sample_mail_has_no_link_to_a_mail_that_does_not_exist():
+    s = Session()
+    d = desk.Desk(s)
+    sample.fill(d, datetime.now())
+    assert d.every_mail() and not any(write.message_link(m) for m in d.every_mail())
+    d.close()
 
 
 def test_nothing_is_read_before_a_person_connects(conf, monkeypatch):  # noqa: F811

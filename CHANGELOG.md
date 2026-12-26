@@ -2,6 +2,16 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.4.3, 2026-12-26
+
+Fixed
+- Connecting Mail and Calendar crashed as soon as Reminders were read, so nothing was ever shown
+- After you allowed an app, Hearth waited two more minutes before it went on
+- A failed read was tried again about every 20 seconds and said nothing. It now waits, and the Today page says what failed
+- One part that fails or is slow no longer loses the others
+- Read again can ask macOS for permission. An update to the helper resets that permission
+- Sample mail no longer offers a link to an original that does not exist
+
 ## 1.4.2, 2026-12-26
 
 Fixed

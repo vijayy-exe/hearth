@@ -405,7 +405,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 d.close()
         said = ""
         if action in ("connect", "refresh"):
-            said = await asyncio.to_thread(read, action == "connect") or "Your mail and calendar are up to date."
+            said = await asyncio.to_thread(read, True) or "Your mail and calendar are up to date."
         return back("/today", said)
 
     # Chat

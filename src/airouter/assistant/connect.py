@@ -66,13 +66,18 @@ def run(job: dict, timeout: float = 90) -> dict:
     app = build()
     with tempfile.TemporaryDirectory(dir=data_dir()) as tmp:
         (Path(tmp) / "job.json").write_text(json.dumps(job))
+        state = "failed"
         try:
             _tool_open(app, tmp, timeout)
-            return json.loads((Path(tmp) / "out.json").read_text())
-        except subprocess.TimeoutExpired as e:
-            raise HelperError("Mail or Calendar took too long to answer") from e
+        except subprocess.TimeoutExpired:
+            state = "slow"
+        try:
+            got = json.loads((Path(tmp) / "out.json").read_text())
         except (OSError, ValueError) as e:
-            raise HelperError("the helper app gave no answer") from e
+            late = "Mail or Calendar took too long to answer"
+            raise HelperError(late if state == "slow" else "the helper app gave no answer") from e
+        # Each part is written as soon as it is read, so one that hangs or crashes does not lose the others
+        return {k: {"state": state} for k in ("calendar", "reminders", "mail") if job.get(k)} | got
 
 
 def _tool_open(app: Path, folder: str, timeout: float) -> None:

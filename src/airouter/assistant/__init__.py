@@ -31,7 +31,10 @@ def tick(now: datetime) -> bool:
             return awake
         d = desk.Desk(s)
         try:
-            stale = time.time() - (d.get("refreshed") or 0) > max(5, int(cfg["refresh_minutes"])) * 60
+            stale = (
+                time.time() - max(d.get("refreshed") or 0, d.get("tried") or 0)
+                > max(5, int(cfg["refresh_minutes"])) * 60
+            )
             told = d.get("told") == f"{now:%Y-%m-%d}"
         finally:
             d.close()

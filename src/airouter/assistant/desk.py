@@ -178,11 +178,13 @@ def refresh(s: Session, ask: bool = False) -> str:
             if d.get("sample"):
                 clear(d)
             job: dict[str, Any] = {k: bool(cfg[k]) for k in KINDS}
-            job |= {"days": int(cfg["mail_days"]), "ahead": AHEAD, "most": MOST, "ask": ask}
+            job |= {"days": int(cfg["mail_days"]), "ahead": AHEAD, "most": MOST, "ask": ask, "seconds": 30}
             job["known"] = [m.id for m in d.every_mail()]
             d.fill(connect.run(job, 300 if ask else 90))
             return ""
         except connect.HelperError as e:
+            d.put("tried", time.time())  # so the background process waits before it tries again
+            d.put("problems", {"mail and calendar": str(e)})
             return str(e)
         finally:
             d.close()

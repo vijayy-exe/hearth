@@ -33,7 +33,7 @@ def fill(d: Desk, now: datetime) -> None:
         ("Design Weekly", "hello@designweekly.example", "Ten quiet interfaces", 0.4, False, "This week in design."),
     ]  # fmt: skip
     items: list[dict[str, Any]] = [
-        {"id": str(i), "mid": f"sample-{i}@hearth.example", "name": n, "address": a, "subject": s, "ts": at(-ago), "read": r,
+        {"id": str(i), "name": n, "address": a, "subject": s, "ts": at(-ago), "read": r,
          "bulk": "weekly" in a, "text": t, "reply_to": "pay@quick-transfer.example" if n.startswith("Accounts") else ""}
         for i, (n, a, s, ago, r, t) in enumerate(mails, 1)
     ]  # fmt: skip

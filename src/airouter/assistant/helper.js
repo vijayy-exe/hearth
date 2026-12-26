@@ -20,7 +20,12 @@ function readMail(app, job) {
     const all = list.whose({ [date]: { _greaterThan: since } })();
     return all.map((m) => [m, get(() => m[date](), null)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, job.most);
   };
-  for (const [m, date] of newest(app.inbox.messages, "dateReceived")) {
+  let end = 0;
+  const more = () => Date.now() < end; // newest first, so a slow mailbox gives what it could in time
+  const inbox = newest(app.inbox.messages, "dateReceived");
+  end = Date.now() + job.seconds * 1000;
+  for (const [m, date] of inbox) {
+    if (!more()) break;
     const id = String(m.id()), old = known.has(id), from = person(get(() => m.sender(), ""));
     const heads = old ? "" : get(() => m.allHeaders(), "");
     items.push({
@@ -31,7 +36,10 @@ function readMail(app, job) {
       text: old ? null : get(() => m.content(), "").slice(0, 4000),
     });
   }
-  for (const [m, date] of newest(app.sentMailbox.messages, "dateSent")) {
+  const sent = newest(app.sentMailbox.messages, "dateSent");
+  end = Date.now() + job.seconds * 1000;
+  for (const [m, date] of sent) {
+    if (!more()) break;
     const id = "sent-" + m.id(), old = known.has(id), from = person(get(() => m.sender(), ""));
     items.push({
       id, mid: get(() => m.messageId(), ""), name: from.name, address: from.address, reply_to: "",
@@ -47,21 +55,22 @@ function wait(done, seconds) {
   while (!done() && Date.now() < end) $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1));
 }
 
+let status = (kind) => Number($.EKEventStore.authorizationStatusForEntityType(kind));
+
 // kind 0 is Calendar and 1 is Reminders. macOS asks only the first time.
 function allowed(store, kind, ask) {
-  const now = () => Number($.EKEventStore.authorizationStatusForEntityType(kind));
+  const now = () => status(kind);
   if (now() === 0 && ask) {
-    let over = false;
-    const end = () => { over = true; };
-    if (kind === 0) store.requestFullAccessToEventsWithCompletion(end);
-    else store.requestFullAccessToRemindersWithCompletion(end);
-    wait(() => over, 120);
+    const unused = () => {}; // macOS does not reliably call this in an app, so the answer is looked up instead
+    if (kind === 0) store.requestFullAccessToEventsWithCompletion(unused);
+    else store.requestFullAccessToRemindersWithCompletion(unused);
+    wait(() => now() !== 0, 120);
   }
   return now() === 3;
 }
 
 const str = (v) => get(() => ObjC.unwrap(v), "");
-const each = (list, f) => { const out = []; for (let i = 0; i < Number(list.count); i++) { const x = f(list.objectAtIndex(i)); if (x) out.push(x); } return out; };
+let each = (list, f) => { const out = []; for (let i = 0; i < Number(list.count); i++) { const x = f(list.objectAtIndex(i)); if (x) out.push(x); } return out; };
 
 function readCalendar(store, job) {
   if (!allowed(store, 0, job.ask)) return { state: "denied" };
@@ -84,17 +93,18 @@ function readCalendar(store, job) {
 
 function readReminders(store, job) {
   if (!allowed(store, 1, job.ask)) return { state: "denied" };
-  let items = null;
+  let got = null;
   const open = store.predicateForIncompleteRemindersWithDueDateStartingEndingCalendars($(), $(), $());
-  store.fetchRemindersMatchingPredicateCompletion(open, (list) => {
-    items = each($(list), (r) => {
-      const parts = r.dueDateComponents;
-      const due = get(() => Number($.NSCalendar.currentCalendar.dateFromComponents(parts).timeIntervalSince1970), null);
-      return { id: str(r.calendarItemIdentifier), title: str(r.title), due: due || null, list: str(r.calendar.title) };
-    });
+  // This runs on another thread, where using any macOS object ends the app. So it only keeps the list.
+  store.fetchRemindersMatchingPredicateCompletion(open, (list) => { got = [list]; });
+  wait(() => got, 20);
+  if (!got) return { state: "slow" };
+  const items = each($(got[0]), (r) => {
+    const parts = r.dueDateComponents;
+    const due = get(() => Number($.NSCalendar.currentCalendar.dateFromComponents(parts).timeIntervalSince1970), null);
+    return { id: str(r.calendarItemIdentifier), title: str(r.title), due: due || null, list: str(r.calendar.title) };
   });
-  wait(() => items, 20);
-  return items ? { state: "ok", items: items.slice(0, 300) } : { state: "slow" };
+  return { state: "ok", items: items.slice(0, 300) };
 }
 
 function run() {
@@ -106,9 +116,9 @@ function run() {
   const part = (name, read) => {
     if (!job[name]) return;
     try { out[name] = read(); } catch (e) { out[name] = { state: e.errorNumber === -1743 ? "denied" : "failed" }; }
+    $(JSON.stringify(out)).writeToFileAtomicallyEncodingError(folder + "/out.json", true, 4, null); // kept if a later part fails
   };
   part("calendar", () => readCalendar(store, job));
   part("reminders", () => readReminders(store, job));
   part("mail", () => readMail(Application("Mail"), job));
-  $(JSON.stringify(out)).writeToFileAtomicallyEncodingError(folder + "/out.json", true, 4, null);
 }

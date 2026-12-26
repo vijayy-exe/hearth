@@ -65,7 +65,7 @@ def assistant(action: str = typer.Argument("status", help="status, connect, refr
                 raise fail(why)
             typer.echo("\n".join([*report(s), "See your day with: ask today"]))
         elif action == "refresh":
-            if why := desk.refresh(s):
+            if why := desk.refresh(s, ask=True):
                 raise fail(why)
             typer.echo("\n".join(report(s)))
         elif action == "off":
