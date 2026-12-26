@@ -2,6 +2,12 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.5.1, 2026-12-26
+
+Fixed
+- A big inbox still gave only a few mails. Mail takes seconds to find each mail by its place, so taking them one by one ran
+  out of time, and then the ones already found were dropped. Hearth now asks once for the newest 80 and keeps what it finds
+
 ## 1.5.0, 2026-12-26
 
 Added

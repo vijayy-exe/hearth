@@ -19,7 +19,7 @@ from ..config import data_dir
 from ..secrets import scrubbed_env
 
 SCRIPT = Path(__file__).parent / "helper.js"
-QUIET = 15  # seconds to wait for one more mail text, once everything else is there
+QUIET = 30  # seconds to wait for one more mail text, once everything else is there
 BUNDLE = "com.hearth.assistant"
 NAME = "Hearth Assistant.app"
 ONLY = "Hearth reads this on your Mac to plan your day. It never changes it and never sends it anywhere."

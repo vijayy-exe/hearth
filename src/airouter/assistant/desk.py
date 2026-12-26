@@ -111,6 +111,8 @@ class Desk:
             if part.get("state") != "ok":
                 problems[kind] = STATES.get(str(part.get("state")), STATES["failed"])
                 continue
+            if part.get("took"):
+                self.put("took", part["took"])  # how many mails and seconds, to see where a slow read got stuck
             old = {x["id"]: x for x in self._items(kind)}
             whole = part.get("whole", True)  # a read that stopped early says nothing about what it did not reach
             first = time.time() - days * 86400

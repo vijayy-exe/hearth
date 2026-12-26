@@ -14,32 +14,63 @@ function person(text) {
   return m ? { name: m[1], address: m[2] } : { name: "", address: (text || "").trim() };
 }
 
+// What Mail is asked in AppleScript, since JavaScript has no words for "messages 1 thru 80". Only numbers are filled in.
+function batch(name, box, from, to) {
+  const where = (box ? `mailbox ${Number(box)} of ` : "") + (name === "inbox" ? "inbox" : "sent mailbox");
+  return `with timeout of 25 seconds\ntell application id "com.apple.mail" to get id of messages ${Number(from)} thru ${Number(to)} of ${where}\nend timeout`;
+}
+
+function script(source) {
+  const why = $(), got = $.NSAppleScript.alloc.initWithSource(source).executeAndReturnError(why);
+  if (got.isNil()) {
+    const e = new Error("no answer");
+    e.errorNumber = Number(ObjC.unwrap(why.objectForKey("NSAppleScriptErrorNumber")));
+    throw e;
+  }
+  return Array.from({ length: Number(got.numberOfItems) }, (_, i) => ObjC.unwrap(got.descriptorAtIndex(i + 1).stringValue));
+}
+
 function readMail(app, job, save = () => {}) {
   if (!app.running()) return { state: "closed" };
   const since = new Date(Date.now() - job.days * 864e5), known = new Set(job.known), again = new Set(job.again);
-  const items = [], texts = [], part = { state: "ok", whole: false, items };
+  const items = [], texts = [], part = { state: "ok", whole: false, items, took: { found: 0 } }, began = Date.now();
   let end = 0, wanted = true, cut = false;
-  const more = () => { if (!wanted || Date.now() >= end) cut = true; return !cut; };
+  const more = () => { if (wanted && (Date.now() < end || !items.length)) return true; cut = true; return false; };
   const keep = () => { if (save(part) === false) wanted = false; }; // false when Hearth has stopped waiting
 
-  // Asking Mail to search a mailbox by date takes a minute or more in a big one. So this takes one mail after the other
-  // from the end where the newest are, and stops after some that are too old.
-  const newest = (top, date) => {
-    const inner = get(() => top.mailboxes(), []), found = [];
+  // Mail loads the whole mailbox to find a message by its place, seconds each time, and to search by date it goes
+  // through every mail, a minute and more. By id it takes no time. So this asks once for the ids of the newest ones.
+  const newest = (top, name, date) => {
+    const inner = get(() => top.mailboxes(), []), boxes = inner.length ? inner : [top], found = [];
     let answers = 0;
-    for (const box of inner.length ? inner : [top]) {
-      const n = get(() => box.messages.length, null);
-      if (n === null) { cut = true; continue; }
-      answers++;
-      const at = (i) => get(() => { const m = box.messages[i](); return [m, m[date]()]; }, null);
-      const first = n ? at(0) : null, last = n > 1 ? at(n - 1) : null, back = first && last && last[1] > first[1];
-      for (let i = 0, had = 0, older = 0; i < n && had < job.most && older < 10 && more(); i++) {
-        const x = at(back ? n - 1 - i : i);
-        if (x && x[1] > since) { found.push(x); had++; older = 0; } else older++;
+    boxes.forEach((box, k) => {
+      const ids = (from, to) => get(() => script(batch(name, inner.length ? k + 1 : 0, from, to)), null);
+      const dated = (list) => (list || []).map((id) => get(() => { const m = box.messages.byId(Number(id)); return [m, m[date]()]; }, null)).filter(Boolean);
+      const old = (list) => !list.length || list[0][1] <= since || list[list.length - 1][1] > list[0][1];
+      let list = dated(ids(1, job.most)), n = null;
+      if (!list.length) { // fewer mails than asked for, or this way does not work here
+        n = get(() => box.messages.length, null);
+        if (n === null) { cut = true; return; }
+        if (n) list = dated(ids(1, Math.min(n, job.most)));
       }
-    }
+      answers++;
+      if (list.length && old(list)) list = list.concat(dated(ids(-list.length, -1))); // the newest are at the end here
+      if (!list.length && n) { // one by one, as many as there is time for
+        const at = (i) => get(() => { const m = box.messages[i](); return [m, m[date]()]; }, null);
+        const first = at(0), last = at(n - 1), back = first && last && last[1] > first[1];
+        for (let i = 0, older = 0; i < n && list.length < job.most && older < 10; i++) {
+          if (Date.now() >= end) { cut = true; break; }
+          const x = at(back ? n - 1 - i : i);
+          if (x && x[1] > since) { list.push(x); older = 0; } else older++;
+        }
+      }
+      found.push(...list);
+    });
     if (!answers) throw new Error("no answer");
-    return found.sort((a, b) => b[1] - a[1]).slice(0, job.most);
+    const seen = new Set();
+    const fresh = found.filter(([m, d]) => { const id = String(m.id()); return d > since && !seen.has(id) && seen.add(id); });
+    part.took.found += fresh.length;
+    return fresh.sort((a, b) => b[1] - a[1]).slice(0, job.most);
   };
   const add = (m, item) => {
     items.push(item);
@@ -48,7 +79,10 @@ function readMail(app, job, save = () => {}) {
   };
 
   end = Date.now() + job.seconds * 1000;
-  for (const [m, date] of newest(app.inbox, "dateReceived")) {
+  const inbox = newest(app.inbox, "inbox", "dateReceived");
+  part.took.search = (Date.now() - began) / 1000;
+  end = Date.now() + job.seconds * 1000; // what was found is always read
+  for (const [m, date] of inbox) {
     if (!more()) break;
     const from = person(get(() => m.sender(), ""));
     add(m, {
@@ -62,7 +96,9 @@ function readMail(app, job, save = () => {}) {
   cut = false;
   end = Date.now() + job.seconds * 500;
   let sent = [];
-  try { sent = newest(app.sentMailbox, "dateSent"); } catch (e) { cut = true; }
+  part.took.inbox = (Date.now() - began) / 1000;
+  try { sent = newest(app.sentMailbox, "sent mailbox", "dateSent"); } catch (e) { cut = true; }
+  end = Date.now() + job.seconds * 500;
   for (const [m, date] of sent) {
     if (!more()) break;
     const from = person(get(() => m.sender(), ""));
@@ -73,6 +109,7 @@ function readMail(app, job, save = () => {}) {
     });
   }
   part.whole = all && !cut;
+  part.took.all = (Date.now() - began) / 1000;
   keep();
 
   // Mail can stop answering for minutes at a text it has not downloaded. So texts come after all the rest, one by one,

@@ -2,6 +2,7 @@
 
 import functools
 import json
+import re
 import stat
 import subprocess
 import sys
@@ -191,10 +192,19 @@ def test_wipe_and_encrypt_take_the_desk_along():
 # The helper program that reads Mail, Calendar and Reminders
 
 HARNESS = """
-// Like Mail: a message is found by its place, and a search through the whole mailbox takes a minute or more
-let looked = 0;
-const list = (xs) => { const l = xs.map((x) => () => { looked++; return x; }); l.whose = () => { throw new Error("searched"); }; return l; };
-const box = (xs) => ({messages: list(xs), mailboxes: () => []});
+// Like Mail: finding a message by its place loads the whole mailbox, 1.5 seconds and more, and by its id takes no time
+let slow = 0, asked = [], tops = {};
+const list = (xs) => { const l = xs.map((x) => () => { slow++; return x; }); l.whose = () => { throw new Error("searched"); };
+  l.byId = (id) => xs.find((x) => x.id() === id); return l; };
+const box = (xs) => ({messages: list(xs), mailboxes: () => [], xs});
+script = (source) => {
+  const [, from, to, inner, top] = /^with timeout of \\d+ seconds\\ntell application id "com.apple.mail" to get id of messages (-?\\d+) thru (-?\\d+) of (?:mailbox (\\d+) of )?(inbox|sent mailbox)\\nend timeout$/.exec(source);
+  slow++; asked.push(source);
+  if (!BATCH) throw new Error("failed");
+  const xs = (inner ? tops[top].mailboxes()[inner - 1] : tops[top]).xs, n = xs.length, at = (i) => (Number(i) < 0 ? n + Number(i) : i - 1);
+  if (at(from) < 0 || at(to) >= n) { const e = new Error("no such place"); e.errorNumber = -1719; throw e; }
+  return xs.slice(at(from), at(to) + 1).map((x) => String(x.id()));
+};
 const one = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, () => v]));
 const old = new Date(Date.now() - 40 * 864e5), now = new Date();
 const base = {messageId: "m1", subject: "Hi", sender: "Priya N <priya@example.com>", replyTo: "", dateReceived: now,
@@ -206,11 +216,12 @@ const home = box([...oldest, mail(9, {content: "SECRET", allHeaders: ""})]); // 
 const no = () => { const e = new Error("not allowed"); e.errorNumber = -1743; throw e; };
 const M = {running: () => RUNNING, inbox: {mailboxes: () => ALLOWED ? [work, home] : no()},
   sentMailbox: box([{...mail(5), toRecipients: () => [one({address: "sam@example.com"})]}])};
+tops = {inbox: M.inbox, "sent mailbox": M.sentMailbox};
 const saves = [];
 run = () => { let r;
   try { r = readMail(M, {days: 14, known: ["9"], again: ["7"], most: 50, seconds: SECONDS}, (x) => saves.push(JSON.parse(JSON.stringify(x)))); }
   catch (e) { return JSON.stringify({error: e.errorNumber}); }
-  return JSON.stringify({got: r, saves, looked}); };
+  return JSON.stringify({got: r, saves, slow, asked}); };
 """
 
 
@@ -218,9 +229,9 @@ run = () => { let r;
 def test_helper_script_reads_only_what_it_should(tmp_path):
     src = connect.SCRIPT.read_text()
 
-    def run(running="true", seconds="30", allowed="true"):
+    def run(running="true", seconds="30", allowed="true", batch="true"):
         f = tmp_path / "t.js"
-        fill = {"RUNNING": running, "SECONDS": seconds, "ALLOWED": allowed}
+        fill = {"RUNNING": running, "SECONDS": seconds, "ALLOWED": allowed, "BATCH": batch}
         f.write_text(src + functools.reduce(lambda t, k: t.replace(k, fill[k]), fill, HARNESS))
         r = subprocess.run(
             ["osascript", "-l", "JavaScript", str(f)], check=False, capture_output=True, text=True, timeout=30
@@ -230,7 +241,7 @@ def test_helper_script_reads_only_what_it_should(tmp_path):
 
     out = run()
     got, saves = out["got"], out["saves"]
-    assert out["looked"] < 40  # of 1003 mails
+    assert out["slow"] <= 6  # two requests for each of three mailboxes, whatever their size
     whole = next(x for x in saves if x["whole"])
     assert len(whole["items"]) == 4 and all(m["text"] is None for m in whole["items"])  # all are saved before any text
     assert not saves[0]["whole"] and len(saves[0]["items"]) == 1  # even a read that stops early gives something
@@ -245,7 +256,10 @@ def test_helper_script_reads_only_what_it_should(tmp_path):
     assert nine["text"] is None and not nine.get("tried")  # read before, so not read again
     assert run("false")["got"]["state"] == "closed"
     late = run(seconds="-1")["got"]
-    assert late["items"] == [] and not late["whole"]
+    assert late["items"] and not late["whole"]  # out of time, it still keeps something
+    assert got["took"]["found"] == 4
+    one = run(batch="false")  # if Mail does not take the batch, it goes one by one
+    assert {m["id"] for m in one["got"]["items"]} == {"7", "9", "11", "sent-5"}
     assert run(allowed="false") == {"error": -1743}  # a no is never taken for an empty inbox
 
 
@@ -310,6 +324,11 @@ def test_helper_script_can_only_read():
     for word in ("send(", "delete", "saveEvent", "removeEvent", "saveReminder", ".make(", "doShellScript", "OutgoingMessage",
                  "NSURLSession", "NSTask", "curl", "commit"):  # fmt: skip
         assert word not in src, word
+    assert "do shell" not in src and src.count("executeAndReturnError(") == 1
+    assert re.findall(r"\bscript\((\w+)", src) == [
+        "source",
+        "batch",
+    ]  # the only AppleScript it runs is the one in batch()
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="needs osacompile")
@@ -423,6 +442,28 @@ def test_texts_still_to_come_are_read_soon(conf, monkeypatch):  # noqa: F811
     clock[0] += 180
     tick(datetime.now())
     assert len(reads) == 2  # everything is there, so the usual time applies
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="needs osacompile")
+def test_the_helper_app_can_ask_for_many_at_once(tmp_path):
+    src, app, out = tmp_path / "t.js", tmp_path / "T.app", tmp_path / "o.json"
+    src.write_text(
+        connect.SCRIPT.read_text()
+        + """
+run = () => { const got = [];
+  for (const s of ["return {101, 102}", 'error "no" number -1743']) { try { got.push(script(s)); } catch (e) { got.push(e.errorNumber); } }
+  got.push(batch("inbox", 2, 1, 80), batch("sent mailbox", 0, -80, -1));
+  $(JSON.stringify(got)).writeToFileAtomicallyEncodingError(ObjC.deepUnwrap($.NSProcessInfo.processInfo.arguments)[1], true, 4, null); };
+"""
+    )
+    subprocess.run(["osacompile", "-l", "JavaScript", "-o", app, src], check=True, capture_output=True, timeout=30)
+    subprocess.run([app / "Contents/MacOS/applet", out], check=True, capture_output=True, timeout=30)
+    many, no, *sources = json.loads(out.read_text())
+    assert many == ["101", "102"] and no == -1743
+    for i, source in enumerate(sources):  # Mail's own dictionary knows these words. This does not contact Mail
+        (tmp_path / f"{i}.applescript").write_text(source)
+        args = ["osacompile", "-o", tmp_path / f"{i}.scpt", tmp_path / f"{i}.applescript"]
+        assert subprocess.run(args, check=False, capture_output=True, timeout=30).returncode == 0, source
 
 
 def test_a_failed_read_is_shown_and_not_tried_again_at_once(conf, monkeypatch):  # noqa: F811
