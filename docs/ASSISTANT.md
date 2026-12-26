@@ -44,5 +44,6 @@ Settings are under `[assistant]` in `policy.toml` and on the Settings page.
 The rules, the page and the helper's code were tested with made up data. The helper app was built, signed and started on
 macOS 26.7 without permission, and answered that it had none. The first real
 connection, on 2026-12-26, crashed before it reached Mail. That is fixed in 1.4.3 and covered by a test in a real app.
-With 1.4.3 a real account with three recent mails was read, and one of them came without its text, which led to 1.4.4. A
-large mailbox has not been tried.
+With 1.4.3 a real inbox with several hundred recent mails was read, but only three of them came through, and one had no
+text. Mail needed about a minute to search the inbox, and one text used up the rest of the time. 1.4.4 and 1.4.5 change
+how mail is read. They are tested with made up mailboxes, and a full read of that real inbox is not confirmed yet.

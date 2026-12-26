@@ -101,7 +101,7 @@ class Desk:
     def todos(self) -> list[Todo]:
         return [Todo.model_validate(x) for x in self._items("reminders")]
 
-    def fill(self, got: dict) -> None:
+    def fill(self, got: dict, days: int = 14) -> None:
         """Take in what the helper read. A part that could not be read keeps its last good copy."""
         problems = {}
         for kind, shape in KINDS.items():
@@ -112,7 +112,9 @@ class Desk:
                 problems[kind] = STATES.get(str(part.get("state")), STATES["failed"])
                 continue
             old = {x["id"]: x for x in self._items(kind)}
-            rows = {}
+            whole = part.get("whole", True)  # a read that stopped early says nothing about what it did not reach
+            first = time.time() - days * 86400
+            rows = {} if whole else {i: json.dumps(x) for i, x in old.items() if x.get("ts", first) >= first}
             for raw in part.get("items", []):
                 if isinstance(raw, dict) and raw.get("text", "") is None:
                     was = old.get(str(raw.get("id")), {})
@@ -122,13 +124,17 @@ class Desk:
                 except ValidationError:
                     continue
                 if isinstance(item, Mail) and not item.text:
-                    item.tries = old.get(item.id, {}).get("tries", 0) + 1
+                    item.tries = old.get(item.id, {}).get("tries", 0) + bool(raw.get("tried"))
                 rows[item.id] = item.model_dump_json()  # type: ignore[attr-defined]
             self.db.execute("DELETE FROM items WHERE kind=?", (kind,))
             self.db.executemany("INSERT INTO items VALUES(?,?,?)", [(kind, i, b) for i, b in rows.items()])
         self.db.commit()
         self.put("problems", problems)
         self.put("refreshed", time.time())
+
+    def waiting(self) -> bool:
+        """True while there are mails whose text was not asked for yet, and Mail did answer last time."""
+        return not self.get("problems") and any(not m.text and not m.tries for m in self.every_mail())
 
     def search(self, question: str, k: int = 6) -> list[tuple[str, int, str]]:
         """Mail and events that share the rarest words with the question, as (label, line, text)."""
@@ -183,8 +189,8 @@ def refresh(s: Session, ask: bool = False) -> str:
             job |= {"days": int(cfg["mail_days"]), "ahead": AHEAD, "most": MOST, "ask": ask, "seconds": 30}
             mails = d.every_mail()
             job["known"] = [m.id for m in mails if m.text or m.tries >= TRIES]
-            job["again"] = [m.id for m in mails if not m.text]
-            d.fill(connect.run(job, 300 if ask else 90))
+            job["again"] = [m.id for m in mails if m.tries]
+            d.fill(connect.run(job, 300 if ask else 90), job["days"])
             return ""
         except connect.HelperError as e:
             d.put("tried", time.time())  # so the background process waits before it tries again

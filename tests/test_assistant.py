@@ -1,5 +1,6 @@
 """The assistant: facts come from code, a model on this Mac only writes text, and nothing is ever sent or changed."""
 
+import functools
 import json
 import stat
 import subprocess
@@ -190,19 +191,26 @@ def test_wipe_and_encrypt_take_the_desk_along():
 # The helper program that reads Mail, Calendar and Reminders
 
 HARNESS = """
-const list = (xs) => { const f = () => xs; f.whose = (w) => { const k = Object.keys(w)[0];
-  return () => xs.filter((x) => x[k]() > Object.values(w[k])[0]); }; return f; };
+// Like Mail: a message is found by its place, and a search through the whole mailbox takes a minute or more
+let looked = 0;
+const list = (xs) => { const l = xs.map((x) => () => { looked++; return x; }); l.whose = () => { throw new Error("searched"); }; return l; };
+const box = (xs) => ({messages: list(xs), mailboxes: () => []});
 const one = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, () => v]));
 const old = new Date(Date.now() - 40 * 864e5), now = new Date();
 const base = {messageId: "m1", subject: "Hi", sender: "Priya N <priya@example.com>", replyTo: "", dateReceived: now,
   dateSent: now, readStatus: false, flaggedStatus: false, wasRepliedTo: false, content: "Body?", allHeaders: "List-Id: x"};
-const M = {running: () => RUNNING, inbox: {messages: list([one({...base, id: 7}), one({...base, id: 8, dateReceived: old}),
-  one({...base, id: 9, content: "SECRET", allHeaders: ""}),
-  {...one({...base, id: 11}), content: () => { throw new Error("timed out"); }}])},
-  sentMailbox: {messages: list([{...one({...base, id: 5}), toRecipients: () => [one({address: "sam@example.com"})]}])}};
+const mail = (id, more) => one({...base, id, ...more});
+const oldest = Array.from({length: 500}, (_, i) => mail(1000 + i, {dateReceived: old}));
+const work = box([mail(7), {...mail(11), content: () => { throw new Error("timed out"); }}, ...oldest]);
+const home = box([...oldest, mail(9, {content: "SECRET", allHeaders: ""})]); // this one has its newest mail at the end
+const no = () => { const e = new Error("not allowed"); e.errorNumber = -1743; throw e; };
+const M = {running: () => RUNNING, inbox: {mailboxes: () => ALLOWED ? [work, home] : no()},
+  sentMailbox: box([{...mail(5), toRecipients: () => [one({address: "sam@example.com"})]}])};
 const saves = [];
-run = () => { const r = readMail(M, {days: 14, known: ["9"], most: 50, seconds: SECONDS}, (x) => saves.push(JSON.stringify(x)));
-  return JSON.stringify({...r, first: JSON.parse(saves[0] || "null"), saves: saves.length}); };
+run = () => { let r;
+  try { r = readMail(M, {days: 14, known: ["9"], again: ["7"], most: 50, seconds: SECONDS}, (x) => saves.push(JSON.parse(JSON.stringify(x)))); }
+  catch (e) { return JSON.stringify({error: e.errorNumber}); }
+  return JSON.stringify({got: r, saves, looked}); };
 """
 
 
@@ -210,27 +218,35 @@ run = () => { const r = readMail(M, {days: 14, known: ["9"], most: 50, seconds: 
 def test_helper_script_reads_only_what_it_should(tmp_path):
     src = connect.SCRIPT.read_text()
 
-    def run(running, seconds="30"):
+    def run(running="true", seconds="30", allowed="true"):
         f = tmp_path / "t.js"
-        f.write_text(src + HARNESS.replace("RUNNING", running).replace("SECONDS", seconds))
+        fill = {"RUNNING": running, "SECONDS": seconds, "ALLOWED": allowed}
+        f.write_text(src + functools.reduce(lambda t, k: t.replace(k, fill[k]), fill, HARNESS))
         r = subprocess.run(
             ["osascript", "-l", "JavaScript", str(f)], check=False, capture_output=True, text=True, timeout=30
         )
         assert r.returncode == 0, r.stderr
         return json.loads(r.stdout)
 
-    got = run("true")
-    first = got.pop("first")
-    assert len(first["items"]) == 4 and all(m["text"] is None for m in first["items"])  # all are saved before any text
-    assert got.pop("saves") == 4  # and again after each text, so one that hangs costs only itself
+    out = run()
+    got, saves = out["got"], out["saves"]
+    assert out["looked"] < 40  # of 1003 mails
+    whole = next(x for x in saves if x["whole"])
+    assert len(whole["items"]) == 4 and all(m["text"] is None for m in whole["items"])  # all are saved before any text
+    assert not saves[0]["whole"] and len(saves[0]["items"]) == 1  # even a read that stops early gives something
+    tried = [[m["id"] for m in x["items"] if m.get("tried")] for x in saves]
+    assert next(x for x in tried if len(x) == 1) == ["11"]  # said before it asks, and what failed before comes last
     assert next(m for m in got["items"] if m["id"] == "11")["text"] is None
     items = {m["id"]: Mail.model_validate(m) for m in got["items"] if m["text"] is not None}
     assert got["state"] == "ok" and set(items) == {"7", "sent-5"}
     assert items["7"].address == "priya@example.com" and items["7"].name == "Priya N" and items["7"].bulk
     assert items["sent-5"].sent and items["sent-5"].to == ["sam@example.com"]
-    assert next(m for m in got["items"] if m["id"] == "9")["text"] is None  # read before, so not read again
-    assert run("false")["state"] == "closed"
-    assert run("true", "-1")["items"] == []  # out of time, it keeps what it has
+    nine = next(m for m in got["items"] if m["id"] == "9")
+    assert nine["text"] is None and not nine.get("tried")  # read before, so not read again
+    assert run("false")["got"]["state"] == "closed"
+    late = run(seconds="-1")["got"]
+    assert late["items"] == [] and not late["whole"]
+    assert run(allowed="false") == {"error": -1743}  # a no is never taken for an empty inbox
 
 
 # macOS answers on another thread. In an app, unlike in osascript, touching its objects there ends the program.
@@ -353,7 +369,7 @@ def test_a_mail_without_its_text_is_asked_for_again(conf, monkeypatch):  # noqa:
         known.append(job["known"])
         base = {"ts": time.time(), "address": "priya@example.com"}
         done = {**base, "id": "1", "text": None if "1" in job["known"] else "Hello"}
-        return {"mail": {"state": "ok", "items": [done, {**base, "id": "2", "text": text[0]}]}}
+        return {"mail": {"state": "ok", "items": [done, {**base, "id": "2", "text": text[0], "tried": True}]}}
 
     monkeypatch.setattr(connect, "run", run)
     for _ in range(5):
@@ -369,6 +385,44 @@ def test_a_mail_without_its_text_is_asked_for_again(conf, monkeypatch):  # noqa:
     desk.refresh(Session())
     assert known[-1] == ["1", "2"]
     d.close()
+
+
+def test_a_read_that_stops_early_loses_nothing(conf):  # noqa: F811
+    d, now = desk.Desk(Session()), time.time()
+    row = {"address": "priya@example.com", "ts": now}
+    d.fill({"mail": {"state": "ok", "items": [{**row, "id": str(i), "text": "Hello"} for i in range(3)]}})
+    d.db.execute("UPDATE items SET body=json_set(body, '$.ts', ?) WHERE id='0'", (now - 20 * 86400,))
+    d.fill({"mail": {"state": "ok", "whole": False, "items": [{**row, "id": "3", "text": None}]}})
+    assert {m.id for m in d.every_mail()} == {"1", "2", "3"}  # 0 is too old by now
+    assert next(m for m in d.every_mail() if m.id == "3").tries == 0  # it was never asked for, so it has not failed
+    assert d.waiting()
+    d.fill({"mail": {"state": "ok", "whole": True, "items": [{**row, "id": "3", "text": None, "tried": True}]}})
+    assert [m.id for m in d.every_mail()] == ["3"] and not d.waiting()
+    d.close()
+
+
+def test_texts_still_to_come_are_read_soon(conf, monkeypatch):  # noqa: F811
+    config.set_policy(conf / "policy.toml", {"assistant.enabled": True})
+    text, reads = [None], []
+
+    def run(job, timeout=0):
+        reads.append(1)
+        return {"mail": {"state": "ok", "items": [{"id": "1", "ts": time.time(), "text": text[0]}]}}
+
+    monkeypatch.setattr(connect, "run", run)
+    clock = [time.time()]
+    monkeypatch.setattr("airouter.assistant.time.time", lambda: clock[0])
+    tick(datetime.now())
+    clock[0] += 60
+    tick(datetime.now())
+    assert len(reads) == 1
+    text[0] = "Hello"
+    clock[0] += 120
+    tick(datetime.now())
+    assert len(reads) == 2
+    clock[0] += 180
+    tick(datetime.now())
+    assert len(reads) == 2  # everything is there, so the usual time applies
 
 
 def test_a_failed_read_is_shown_and_not_tried_again_at_once(conf, monkeypatch):  # noqa: F811

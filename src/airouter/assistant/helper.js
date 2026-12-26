@@ -3,7 +3,10 @@
 ObjC.import("Foundation");
 ObjC.import("EventKit");
 
-const get = (f, other) => { try { const v = f(); return v === undefined || v === null ? other : v; } catch (e) { return other; } };
+// A field that cannot be read is left out, but a no from the person always counts
+const get = (f, other) => {
+  try { const v = f(); return v === undefined || v === null ? other : v; } catch (e) { if (e.errorNumber === -1743) throw e; return other; }
+};
 const secs = (d) => (d ? d.getTime() / 1000 : null);
 
 function person(text) {
@@ -13,50 +16,75 @@ function person(text) {
 
 function readMail(app, job, save = () => {}) {
   if (!app.running()) return { state: "closed" };
-  const since = new Date(Date.now() - job.days * 864e5);
-  const known = new Set(job.known);
-  const items = [], texts = [];
-  const newest = (list, date) => {
-    const all = list.whose({ [date]: { _greaterThan: since } })();
-    return all.map((m) => [m, get(() => m[date](), null)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, job.most);
+  const since = new Date(Date.now() - job.days * 864e5), known = new Set(job.known), again = new Set(job.again);
+  const items = [], texts = [], part = { state: "ok", whole: false, items };
+  let end = 0, wanted = true, cut = false;
+  const more = () => { if (!wanted || Date.now() >= end) cut = true; return !cut; };
+  const keep = () => { if (save(part) === false) wanted = false; }; // false when Hearth has stopped waiting
+
+  // Asking Mail to search a mailbox by date takes a minute or more in a big one. So this takes one mail after the other
+  // from the end where the newest are, and stops after some that are too old.
+  const newest = (top, date) => {
+    const inner = get(() => top.mailboxes(), []), found = [];
+    let answers = 0;
+    for (const box of inner.length ? inner : [top]) {
+      const n = get(() => box.messages.length, null);
+      if (n === null) { cut = true; continue; }
+      answers++;
+      const at = (i) => get(() => { const m = box.messages[i](); return [m, m[date]()]; }, null);
+      const first = n ? at(0) : null, last = n > 1 ? at(n - 1) : null, back = first && last && last[1] > first[1];
+      for (let i = 0, had = 0, older = 0; i < n && had < job.most && older < 10 && more(); i++) {
+        const x = at(back ? n - 1 - i : i);
+        if (x && x[1] > since) { found.push(x); had++; older = 0; } else older++;
+      }
+    }
+    if (!answers) throw new Error("no answer");
+    return found.sort((a, b) => b[1] - a[1]).slice(0, job.most);
   };
-  let end = 0;
-  const more = () => Date.now() < end; // newest first, so a slow mailbox gives what it could in time
-  const inbox = newest(app.inbox.messages, "dateReceived");
+  const add = (m, item) => {
+    items.push(item);
+    if (!known.has(item.id)) texts.push([m, item]);
+    keep();
+  };
+
   end = Date.now() + job.seconds * 1000;
-  for (const [m, date] of inbox) {
+  for (const [m, date] of newest(app.inbox, "dateReceived")) {
     if (!more()) break;
-    const id = String(m.id()), from = person(get(() => m.sender(), ""));
-    items.push({
-      id, mid: get(() => m.messageId(), ""), name: from.name, address: from.address,
+    const from = person(get(() => m.sender(), ""));
+    add(m, {
+      id: String(m.id()), mid: get(() => m.messageId(), ""), name: from.name, address: from.address,
       reply_to: person(get(() => m.replyTo(), "")).address, to: [], subject: get(() => m.subject(), ""), ts: secs(date),
       read: get(() => m.readStatus(), true), flagged: get(() => m.flaggedStatus(), false), replied: get(() => m.wasRepliedTo(), false),
       bulk: false, sent: false, text: null,
     });
-    if (!known.has(id)) texts.push([m, items[items.length - 1]]);
   }
-  const sent = newest(app.sentMailbox.messages, "dateSent");
-  end = Date.now() + job.seconds * 1000;
+  const all = !cut;
+  cut = false;
+  end = Date.now() + job.seconds * 500;
+  let sent = [];
+  try { sent = newest(app.sentMailbox, "dateSent"); } catch (e) { cut = true; }
   for (const [m, date] of sent) {
     if (!more()) break;
-    const id = "sent-" + m.id(), from = person(get(() => m.sender(), ""));
-    items.push({
-      id, mid: get(() => m.messageId(), ""), name: from.name, address: from.address, reply_to: "",
+    const from = person(get(() => m.sender(), ""));
+    add(m, {
+      id: "sent-" + m.id(), mid: get(() => m.messageId(), ""), name: from.name, address: from.address, reply_to: "",
       to: get(() => m.toRecipients().map((r) => r.address()), []), subject: get(() => m.subject(), ""), ts: secs(date),
       read: true, flagged: false, replied: false, bulk: false, sent: true, text: null,
     });
-    if (!known.has(id)) texts.push([m, items[items.length - 1]]);
   }
-  // Mail can stop answering for minutes at a text it has not downloaded. So all the rest is saved first, then text by
-  // text, and what failed before comes last. Hearth stops waiting when nothing new is saved for a while.
-  const part = { state: "ok", items }, again = new Set(job.again);
-  save(part);
+  part.whole = all && !cut;
+  keep();
+
+  // Mail can stop answering for minutes at a text it has not downloaded. So texts come after all the rest, one by one,
+  // and what failed before comes last. Hearth stops waiting when nothing new is saved for a while.
   texts.sort((a, b) => again.has(a[1].id) - again.has(b[1].id));
   for (const [m, item] of texts) {
+    item.tried = true;
+    keep();
+    if (!wanted) break;
     if (!item.sent) item.bulk = /^(list-id|list-unsubscribe|precedence:\s*(bulk|list)|auto-submitted:\s*auto)/im.test(get(() => m.allHeaders(), ""));
     const text = get(() => m.content(), null);
     item.text = text === null ? null : text.slice(0, 4000);
-    if (save(part) === false) break; // Hearth has stopped waiting
   }
   return part;
 }

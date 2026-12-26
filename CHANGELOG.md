@@ -2,6 +2,14 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.4.5, 2026-12-26
+
+Fixed
+- Only a few mails of a big inbox were read, or none. Hearth asked Mail to search the whole inbox by date, which took 56
+  seconds in one read and over 86 in the next. It now takes the newest mails one by one and stops at the old ones
+- A read that stops early keeps what it got and what was there before, and the missing texts follow two minutes later
+- A mail that Hearth had no time to ask for no longer counts as one that failed
+
 ## 1.4.4, 2026-12-26
 
 Fixed
