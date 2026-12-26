@@ -24,9 +24,10 @@
 {% block main %}
 <header class="hero"><div><p class="date">{{ now.strftime("%A, %-d %B") }}</p>
 <h1>Good {{ "morning" if now.hour < 12 else "afternoon" if now.hour < 18 else "evening" }}</h1></div>
-{% if connected %}<div class="row"><span class="dim">{% if refreshed %}Read {{ refreshed|ago }}{% else %}Not read yet{% endif %}</span><form hx-post="/today/refresh" hx-disabled-elt="find button"><button class="quiet">Read again</button></form></div>{% endif %}</header>
+{% if connected and not reading %}<div class="row"><span class="dim">{% if refreshed %}Read {{ refreshed|ago }}{% else %}Not read yet{% endif %}</span><form hx-post="/today/refresh" hx-disabled-elt="find button"><button class="quiet">Read again</button></form></div>{% endif %}</header>
 {% if sample %}<p class="note"><strong>Sample data.</strong> These people and mails are made up. <button class="plain" hx-post="/today/clear">Clear it</button>{% if not connected %}<button class="plain" hx-post="/today/connect" hx-confirm="{{ what }}">Connect my own</button>{% endif %}</p>{% endif %}
-{% for k, v in problems.items() %}<p class="note warn">⚠ {{ k|capitalize }}: {{ v }}</p>{% endfor %}
+{% include "reading.html" %}
+{% for k, v in problems.items() if not reading %}<p class="note warn">⚠ {{ k|capitalize }}: {{ v }}</p>{% endfor %}
 {% if connected or sample %}
 <p class="brief">{{ brief }}</p>
 {% endif %}

@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from ..config import data_dir
@@ -63,13 +64,13 @@ def build() -> Path:
     return app
 
 
-def run(job: dict, timeout: float = 90) -> dict:
-    """Run the helper once. Its files live in a folder only this user can open, and are deleted at once."""
+def run(job: dict, timeout: float = 90, live: Callable[[dict], None] | None = None) -> dict:
+    """Run the helper once. While it reads, live gets what is there so far. Its files live in a folder only this user can open, and are deleted at once."""
     app = build()
     with tempfile.TemporaryDirectory(dir=data_dir()) as tmp:
         (Path(tmp) / "job.json").write_text(json.dumps(job))
         wanted = [k for k in ("calendar", "reminders", "mail") if job.get(k)]
-        state = _tool_open(app, tmp, timeout, wanted)
+        state = _tool_open(app, tmp, timeout, wanted, live)
         try:
             got = json.loads((Path(tmp) / "out.json").read_text())
         except (OSError, ValueError) as e:
@@ -83,12 +84,16 @@ def command(app: Path, folder: str) -> list[str]:
     return ["/usr/bin/open", "-W", "-g", "-j", "-n", str(app), "--args", "--hearth", folder]
 
 
-def _tool_open(app: Path, folder: str, timeout: float, wanted: list[str]) -> str:
+def _tool_open(app: Path, folder: str, timeout: float, wanted: list[str], live: Callable | None = None) -> str:
     """Wait for the helper. Returns what to say of a part it did not deliver: failed, or slow if we stopped waiting."""
     out, end, null = Path(folder) / "out.json", time.monotonic() + timeout, subprocess.DEVNULL
     p = subprocess.Popen(command(app, folder), stdin=null, stdout=null, stderr=null, env=scrubbed_env())
+    shown = 0.0
     try:
         while p.poll() is None:
+            if live and out.exists() and shown < out.stat().st_mtime and time.time() - shown > 2:
+                shown = time.time()
+                live(json.loads(out.read_text()))
             if time.monotonic() > end or (_quiet(out) and all(k in json.loads(out.read_text()) for k in wanted)):
                 return "slow"
             time.sleep(0.1)

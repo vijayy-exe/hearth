@@ -46,5 +46,6 @@ macOS 26.7 without permission, and answered that it had none. The first real
 connection, on 2026-12-26, crashed before it reached Mail. That is fixed in 1.4.3 and covered by a test in a real app.
 With 1.4.3 a real inbox with several hundred recent mails was read, but only three of them came through, and one had no
 text. Mail needed about a minute to search the inbox, and one text used up the rest of the time. Taking
-mails one by one, in 1.4.5, was too slow as well, at 1.5 to 3.5 seconds each. 1.5.1 asks for the newest 80 in one request.
-That is tested with made up mailboxes, and a full read of that real inbox is not confirmed yet.
+mails one by one, in 1.4.5, was too slow as well, at 1.5 to 3.5 seconds each. 1.5.1
+asked for 80 in one request, which made Mail hang. 1.5.2 looks up only new mails, keeps each one at once and goes on where
+it stopped. That is tested with a made up inbox of 3,000 mails, and a full read of that real inbox is not confirmed yet.

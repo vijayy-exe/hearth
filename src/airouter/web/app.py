@@ -376,12 +376,44 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
             (reminders.done if action == "done" else reminders.snooze)(s.store, rid, datetime.now())
         return back("/today", "Done." if action == "done" else "Moved to tomorrow, 09:00.")
 
+    reads: set[asyncio.Task] = set()
+
+    async def read() -> None:
+        """Runs beside the page, since Mail can take minutes."""
+
+        def once() -> str:
+            with opened() as own:  # its own session, since this runs in a thread
+                return desk.refresh(own, ask=True)
+
+        problem = ""
+        try:
+            for _ in range(100):
+                if not (await asyncio.to_thread(once)).startswith("already"):
+                    break
+                await asyncio.sleep(1)  # the regular read is running, this one comes after it
+        except (OSError, ValueError, ProviderError) as e:
+            problem = str(e)
+        with opened() as s:
+            d = desk.Desk(s)
+            d.put("reading", None)
+            if problem:
+                d.put("problems", {"mail and calendar": problem})
+            d.close()
+
+    @app.get("/today/progress")
+    async def progress(texts: bool = False):
+        with opened() as s:
+            d = desk.Desk(s)
+            try:
+                now = write.desk_reading(d)
+            finally:
+                d.close()
+            if not texts and not (now and not now["texts"]):
+                return back("/today")  # the mails are there. Later nothing is reloaded, a person may be writing
+            return page("reading", s, reading=now, done=not now)
+
     @app.post("/today/{action}")
     async def assistant(action: str):
-        def read(ask: bool) -> str:
-            with opened() as own:  # its own session, since this runs in a thread
-                return desk.refresh(own, ask)
-
         with opened() as s:
             d = desk.Desk(s)
             try:
@@ -403,10 +435,14 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 return back("/today", str(e))
             finally:
                 d.close()
-        said = ""
-        if action in ("connect", "refresh"):
-            said = await asyncio.to_thread(read, True) or "Your mail and calendar are up to date."
-        return back("/today", said)
+        if action in ("connect", "refresh") and not reads:
+            with opened() as s:
+                d = desk.Desk(s)
+                d.put("reading", {"since": time.time(), "found": 0, "texts": False})
+                d.close()
+            reads.add(task := asyncio.create_task(read()))
+            task.add_done_callback(reads.discard)
+        return back("/today")
 
     # Chat
 

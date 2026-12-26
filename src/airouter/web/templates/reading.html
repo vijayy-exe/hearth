@@ -1,0 +1,7 @@
+{% if reading and not reading.texts %}
+<p class="note" role="status" hx-get="/today/progress" hx-trigger="every 2s" hx-swap="outerHTML">{% if reading.found %}<strong>{{ reading.found }} new mail{{ "s" if reading.found != 1 }} found so far.</strong> {% else %}<strong>Asking Mail and Calendar.</strong> Allow it if macOS asks. {% endif %}Mail can take a minute or two the first time. <a href="/today">Show what is there</a></p>
+{% elif reading %}
+<p class="note" role="status" hx-get="/today/progress?texts=true" hx-trigger="every 4s" hx-swap="outerHTML">Your mails are here. Their texts are still being read, and you can use the page meanwhile.</p>
+{% elif done is defined and done %}
+<p class="note" role="status">Everything is read. <a href="/today">Show it</a></p>
+{% endif %}

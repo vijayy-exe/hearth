@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from datetime import datetime
 from urllib.parse import quote
 
@@ -29,6 +30,12 @@ def tidy(text: str) -> str:
     return re.sub(r"\A\s*(?:subject:.*\n+|(?:here is|here's) .{0,60}:\s*\n)", "", text, flags=re.IGNORECASE).strip()
 
 
+def desk_reading(d: Desk) -> dict | None:
+    """How far a read that a person started has come. One that never ended does not count."""
+    r = d.get("reading")
+    return r if r and time.time() - r["since"] < 420 else None
+
+
 def view(s: Session, d: Desk, now: datetime) -> dict:
     """Everything the Today page shows. Rules only, no model."""
     mails, sent, hidden = d.mails(), d.sent(), set(d.get("hidden", []))
@@ -41,6 +48,7 @@ def view(s: Session, d: Desk, now: datetime) -> dict:
         "sample": d.get("sample", False),
         "refreshed": d.get("refreshed"),
         "problems": d.get("problems", {}),
+        "reading": desk_reading(d),
         "needs": think.needs(kept, sent, now),
         "deadlines": think.deadlines(kept, [m for m in sent if m.id not in hidden], now)[:8],
         "waiting": [m for m in think.waiting(mails, sent, now) if m.id not in hidden][:5],

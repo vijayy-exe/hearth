@@ -1,11 +1,12 @@
 """The assistant: facts come from code, a model on this Mac only writes text, and nothing is ever sent or changed."""
 
+import asyncio
 import functools
 import json
-import re
 import stat
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -192,19 +193,11 @@ def test_wipe_and_encrypt_take_the_desk_along():
 # The helper program that reads Mail, Calendar and Reminders
 
 HARNESS = """
-// Like Mail: finding a message by its place loads the whole mailbox, 1.5 seconds and more, and by its id takes no time
-let slow = 0, asked = [], tops = {};
+// Like Mail: finding a message by its place loads the whole mailbox, seconds each time, and by its id takes no time
+let slow = 0;
 const list = (xs) => { const l = xs.map((x) => () => { slow++; return x; }); l.whose = () => { throw new Error("searched"); };
-  l.byId = (id) => xs.find((x) => x.id() === id); return l; };
-const box = (xs) => ({messages: list(xs), mailboxes: () => [], xs});
-script = (source) => {
-  const [, from, to, inner, top] = /^with timeout of \\d+ seconds\\ntell application id "com.apple.mail" to get id of messages (-?\\d+) thru (-?\\d+) of (?:mailbox (\\d+) of )?(inbox|sent mailbox)\\nend timeout$/.exec(source);
-  slow++; asked.push(source);
-  if (!BATCH) throw new Error("failed");
-  const xs = (inner ? tops[top].mailboxes()[inner - 1] : tops[top]).xs, n = xs.length, at = (i) => (Number(i) < 0 ? n + Number(i) : i - 1);
-  if (at(from) < 0 || at(to) >= n) { const e = new Error("no such place"); e.errorNumber = -1719; throw e; }
-  return xs.slice(at(from), at(to) + 1).map((x) => String(x.id()));
-};
+  l.byId = (id) => xs.find((x) => x.id() === id) || {id: () => { const e = new Error("gone"); e.errorNumber = -1728; throw e; }}; return l; };
+const box = (xs) => ({messages: list(xs), mailboxes: () => []});
 const one = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, () => v]));
 const old = new Date(Date.now() - 40 * 864e5), now = new Date();
 const base = {messageId: "m1", subject: "Hi", sender: "Priya N <priya@example.com>", replyTo: "", dateReceived: now,
@@ -216,12 +209,11 @@ const home = box([...oldest, mail(9, {content: "SECRET", allHeaders: ""})]); // 
 const no = () => { const e = new Error("not allowed"); e.errorNumber = -1743; throw e; };
 const M = {running: () => RUNNING, inbox: {mailboxes: () => ALLOWED ? [work, home] : no()},
   sentMailbox: box([{...mail(5), toRecipients: () => [one({address: "sam@example.com"})]}])};
-tops = {inbox: M.inbox, "sent mailbox": M.sentMailbox};
 const saves = [];
 run = () => { let r;
-  try { r = readMail(M, {days: 14, known: ["9"], again: ["7"], most: 50, seconds: SECONDS}, (x) => saves.push(JSON.parse(JSON.stringify(x)))); }
+  try { r = readMail(M, {days: 14, known: ["9"], again: ["7"], have: HAVE, most: 50, seconds: SECONDS}, (x) => saves.push(JSON.parse(JSON.stringify(x)))); }
   catch (e) { return JSON.stringify({error: e.errorNumber}); }
-  return JSON.stringify({got: r, saves, slow, asked}); };
+  return JSON.stringify({got: r, saves, slow}); };
 """
 
 
@@ -229,9 +221,9 @@ run = () => { let r;
 def test_helper_script_reads_only_what_it_should(tmp_path):
     src = connect.SCRIPT.read_text()
 
-    def run(running="true", seconds="30", allowed="true", batch="true"):
+    def run(running="true", seconds="30", allowed="true", have="[]"):
         f = tmp_path / "t.js"
-        fill = {"RUNNING": running, "SECONDS": seconds, "ALLOWED": allowed, "BATCH": batch}
+        fill = {"RUNNING": running, "SECONDS": seconds, "ALLOWED": allowed, "HAVE": have}
         f.write_text(src + functools.reduce(lambda t, k: t.replace(k, fill[k]), fill, HARNESS))
         r = subprocess.run(
             ["osascript", "-l", "JavaScript", str(f)], check=False, capture_output=True, text=True, timeout=30
@@ -241,7 +233,7 @@ def test_helper_script_reads_only_what_it_should(tmp_path):
 
     out = run()
     got, saves = out["got"], out["saves"]
-    assert out["slow"] <= 6  # two requests for each of three mailboxes, whatever their size
+    assert out["slow"] <= 16  # of 1005 mails
     whole = next(x for x in saves if x["whole"])
     assert len(whole["items"]) == 4 and all(m["text"] is None for m in whole["items"])  # all are saved before any text
     assert not saves[0]["whole"] and len(saves[0]["items"]) == 1  # even a read that stops early gives something
@@ -256,10 +248,15 @@ def test_helper_script_reads_only_what_it_should(tmp_path):
     assert nine["text"] is None and not nine.get("tried")  # read before, so not read again
     assert run("false")["got"]["state"] == "closed"
     late = run(seconds="-1")["got"]
-    assert late["items"] and not late["whole"]  # out of time, it still keeps something
-    assert got["took"]["found"] == 4
-    one = run(batch="false")  # if Mail does not take the batch, it goes one by one
-    assert {m["id"] for m in one["got"]["items"]} == {"7", "9", "11", "sent-5"}
+    assert [m["id"] for m in late["items"]] and not late["whole"]  # out of time, it still keeps something
+
+    have = [{"id": m["id"], "box": m["box"], "ts": m["ts"]} for m in got["items"]]
+    have.append({"id": "77", "box": "inbox0", "ts": 1})
+    second = run(have=json.dumps(have))
+    got = second["got"]
+    assert got["whole"] and got["gone"] == ["77"] and second["slow"] <= 12
+    assert {m["id"] for m in got["items"] if m["known"]} == {"7", "9", "11", "sent-5"}  # known ones are only refreshed
+    assert all("subject" not in m for m in got["items"])
     assert run(allowed="false") == {"error": -1743}  # a no is never taken for an empty inbox
 
 
@@ -324,11 +321,7 @@ def test_helper_script_can_only_read():
     for word in ("send(", "delete", "saveEvent", "removeEvent", "saveReminder", ".make(", "doShellScript", "OutgoingMessage",
                  "NSURLSession", "NSTask", "curl", "commit"):  # fmt: skip
         assert word not in src, word
-    assert "do shell" not in src and src.count("executeAndReturnError(") == 1
-    assert re.findall(r"\bscript\((\w+)", src) == [
-        "source",
-        "batch",
-    ]  # the only AppleScript it runs is the one in batch()
+    assert "do shell" not in src and "NSAppleScript" not in src
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="needs osacompile")
@@ -349,7 +342,7 @@ def test_what_was_read_before_a_crash_or_a_stop_is_kept(monkeypatch):
     config.data_dir().mkdir(parents=True, exist_ok=True)
     job = {"calendar": True, "reminders": True, "mail": False}
 
-    def crash(app, folder, timeout, done):
+    def crash(app, folder, *_):
         Path(folder, "out.json").write_text('{"calendar": {"state": "ok", "items": []}}')
         return "failed"
 
@@ -384,7 +377,7 @@ def test_a_mail_without_its_text_is_asked_for_again(conf, monkeypatch):  # noqa:
     config.set_policy(conf / "policy.toml", {"assistant.enabled": True})
     known, text = [], [None]
 
-    def run(job, timeout=0):
+    def run(job, timeout=0, live=None):
         known.append(job["known"])
         base = {"ts": time.time(), "address": "priya@example.com"}
         done = {**base, "id": "1", "text": None if "1" in job["known"] else "Hello"}
@@ -424,7 +417,7 @@ def test_texts_still_to_come_are_read_soon(conf, monkeypatch):  # noqa: F811
     config.set_policy(conf / "policy.toml", {"assistant.enabled": True})
     text, reads = [None], []
 
-    def run(job, timeout=0):
+    def run(job, timeout=0, live=None):
         reads.append(1)
         return {"mail": {"state": "ok", "items": [{"id": "1", "ts": time.time(), "text": text[0]}]}}
 
@@ -444,33 +437,85 @@ def test_texts_still_to_come_are_read_soon(conf, monkeypatch):  # noqa: F811
     assert len(reads) == 2  # everything is there, so the usual time applies
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="needs osacompile")
-def test_the_helper_app_can_ask_for_many_at_once(tmp_path):
-    src, app, out = tmp_path / "t.js", tmp_path / "T.app", tmp_path / "o.json"
-    src.write_text(
-        connect.SCRIPT.read_text()
-        + """
-run = () => { const got = [];
-  for (const s of ["return {101, 102}", 'error "no" number -1743']) { try { got.push(script(s)); } catch (e) { got.push(e.errorNumber); } }
-  got.push(batch("inbox", 2, 1, 80), batch("sent mailbox", 0, -80, -1));
-  $(JSON.stringify(got)).writeToFileAtomicallyEncodingError(ObjC.deepUnwrap($.NSProcessInfo.processInfo.arguments)[1], true, 4, null); };
+MANY = """
+const now = Date.now(), made = (id, days) => ({id: () => id, dateReceived: () => new Date(now - days * 864e5), dateSent: () => new Date(now - days * 864e5),
+  sender: () => "a@example.com", content: () => "x"});
+const all = Array.from({length: 3000}, (_, i) => made(9000 - i, i / 20)); // 280 in the last 14 days, newest first
+const M = {running: () => true, inbox: box(all), sentMailbox: box([])};
+const job = (have, left) => { let calls = 0; const real = Date.now; Date.now = () => real() + (left && slow > left ? 1e9 : 0);
+  slow = 0; const r = readMail(M, {days: 14, known: [], have, most: 80, seconds: 100}); Date.now = real; return {ids: r.items.map((m) => Number(m.id)), slow, whole: r.whole, r}; };
+const kept = (r) => r.items.map((m) => ({id: m.id, box: "inbox0", ts: m.ts || 1e10 + Number(m.id)}));
+run = () => {
+  const a = job([], 12), b = job(kept(a.r)), c = job(kept(b.r));
+  all.unshift(made(9002, 0), made(9001, 0)); M.inbox = box(all);
+  const d = job(kept(c.r));
+  return JSON.stringify([a, b, c, d].map(({ids, slow, whole}) => ({ids, slow, whole})));
+};
 """
-    )
-    subprocess.run(["osacompile", "-l", "JavaScript", "-o", app, src], check=True, capture_output=True, timeout=30)
-    subprocess.run([app / "Contents/MacOS/applet", out], check=True, capture_output=True, timeout=30)
-    many, no, *sources = json.loads(out.read_text())
-    assert many == ["101", "102"] and no == -1743
-    for i, source in enumerate(sources):  # Mail's own dictionary knows these words. This does not contact Mail
-        (tmp_path / f"{i}.applescript").write_text(source)
-        args = ["osacompile", "-o", tmp_path / f"{i}.scpt", tmp_path / f"{i}.applescript"]
-        assert subprocess.run(args, check=False, capture_output=True, timeout=30).returncode == 0, source
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="needs osascript")
+def test_each_read_of_a_big_slow_inbox_goes_on_where_the_last_one_stopped(tmp_path):
+    f = tmp_path / "t.js"
+    fakes = HARNESS[: HARNESS.index("const one")]
+    f.write_text(connect.SCRIPT.read_text() + fakes + MANY)
+    r = subprocess.run(["osascript", "-l", "JavaScript", f], check=False, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    first, second, third, fourth = json.loads(r.stdout)
+    newest = list(range(9000, 8920, -1))
+    assert not first["whole"] and first["ids"] == newest[: len(first["ids"])] and 5 < len(first["ids"]) < 20
+    assert second["whole"] and sorted(second["ids"], reverse=True) == newest
+    assert second["slow"] < 80 - len(first["ids"]) + 5  # nothing is looked for twice
+    assert third["whole"] and len(third["ids"]) == 80 and third["slow"] <= 3  # with nothing new it is quick
+    assert {9001, 9002} < set(fourth["ids"]) and fourth["slow"] <= 5
+
+
+async def test_the_page_does_not_wait_for_mail(conf, ollama, monkeypatch):  # noqa: F811
+    config.set_policy(conf / "policy.toml", {"assistant.enabled": True})
+    go, item = threading.Event(), {"id": "1", "box": "inbox0", "ts": time.time(), "address": "priya@example.com"}
+    item |= {"name": "Priya", "subject": "Lunch?", "text": None}
+    took = [{}]
+
+    def run(job, timeout=0, live=None):
+        for _ in range(2):
+            live({"mail": {"state": "ok", "whole": False, "items": [item], "took": took[0]}})
+            go.wait(5)
+            go.clear()
+        return {"mail": {"state": "ok", "whole": True, "items": [{**item, "text": "Can you?", "tried": True}]}}
+
+    monkeypatch.setattr(connect, "run", run)
+    site = Site()
+    began = time.time()
+    await site.post("/today/refresh")
+    assert time.time() - began < 2
+    await wait_for(site, "/today/progress", "1 new mail found")
+    d = desk.Desk(Session())
+    assert [m.subject for m in d.mails()] == ["Lunch?"]  # what is there can be used already
+    d.close()
+    assert "found so far" in (await site.get("/today")).text
+    took[0] = {"all": 3}
+    go.set()
+    await wait_for(site, "/today/progress?texts=true", "texts are still being read")
+    assert "HX-Location" in (await site.get("/today/progress")).headers  # so the page shows the mails
+    go.set()
+    await wait_for(site, "/today/progress?texts=true", "Everything is read")
+    page = (await site.get("/today")).text
+    assert "found so far" not in page and "Read again" in page
+
+
+async def wait_for(site, path, text):
+    for _ in range(100):
+        if text in (await site.get(path)).text:
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"{path} never said {text}")
 
 
 def test_a_failed_read_is_shown_and_not_tried_again_at_once(conf, monkeypatch):  # noqa: F811
     config.set_policy(conf / "policy.toml", {"assistant.enabled": True})
     tries = []
 
-    def fail(job, timeout=0):
+    def fail(job, timeout=0, live=None):
         tries.append(1)
         raise connect.HelperError("the helper app gave no answer")
 
@@ -491,8 +536,10 @@ def test_a_failed_read_is_shown_and_not_tried_again_at_once(conf, monkeypatch): 
 async def test_read_again_can_ask_macos_since_an_update_resets_the_permission(conf, ollama, monkeypatch):  # noqa: F811
     config.set_policy(conf / "policy.toml", {"assistant.enabled": True})
     asked = []
-    monkeypatch.setattr(connect, "run", lambda job, timeout=0: asked.append(job["ask"]) or {})
-    await Site().post("/today/refresh")
+    monkeypatch.setattr(connect, "run", lambda job, timeout=0, live=None: asked.append(job["ask"]) or {})
+    site = Site()
+    await site.post("/today/refresh")
+    await wait_for(site, "/today/progress?texts=true", "Everything is read")
     assert asked == [True]
     tick(datetime.now() + timedelta(days=1))
     desk.refresh(Session())
@@ -520,7 +567,7 @@ def test_connect_reads_and_disconnect_forgets(conf, monkeypatch):  # noqa: F811
     jobs = []
     now = time.time()
 
-    def run(job, timeout=0):
+    def run(job, timeout=0, live=None):
         jobs.append(job)
         return {
             "mail": {"state": "ok", "items": [mail(ts=now, text="Can you call me?").model_dump()]},

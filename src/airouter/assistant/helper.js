@@ -14,101 +14,80 @@ function person(text) {
   return m ? { name: m[1], address: m[2] } : { name: "", address: (text || "").trim() };
 }
 
-// What Mail is asked in AppleScript, since JavaScript has no words for "messages 1 thru 80". Only numbers are filled in.
-function batch(name, box, from, to) {
-  const where = (box ? `mailbox ${Number(box)} of ` : "") + (name === "inbox" ? "inbox" : "sent mailbox");
-  return `with timeout of 25 seconds\ntell application id "com.apple.mail" to get id of messages ${Number(from)} thru ${Number(to)} of ${where}\nend timeout`;
-}
-
-function script(source) {
-  const why = $(), got = $.NSAppleScript.alloc.initWithSource(source).executeAndReturnError(why);
-  if (got.isNil()) {
-    const e = new Error("no answer");
-    e.errorNumber = Number(ObjC.unwrap(why.objectForKey("NSAppleScriptErrorNumber")));
-    throw e;
-  }
-  return Array.from({ length: Number(got.numberOfItems) }, (_, i) => ObjC.unwrap(got.descriptorAtIndex(i + 1).stringValue));
-}
-
+// Mail loads the whole mailbox to find a mail by its place, seconds each time, and takes a minute and more to search it.
+// By id it is quick. So known mails are asked for by id, and only new ones are looked up by place, newest first.
 function readMail(app, job, save = () => {}) {
   if (!app.running()) return { state: "closed" };
   const since = new Date(Date.now() - job.days * 864e5), known = new Set(job.known), again = new Set(job.again);
-  const items = [], texts = [], part = { state: "ok", whole: false, items, took: { found: 0 } }, began = Date.now();
-  let end = 0, wanted = true, cut = false;
-  const more = () => { if (wanted && (Date.now() < end || !items.length)) return true; cut = true; return false; };
+  const items = [], texts = [], part = { state: "ok", whole: false, items, gone: [], took: { looked: 0 } }, began = Date.now();
+  let wanted = true;
   const keep = () => { if (save(part) === false) wanted = false; }; // false when Hearth has stopped waiting
+  const add = (m, item) => { items.push(item); if (!known.has(item.id)) texts.push([m, item]); };
 
-  // Mail loads the whole mailbox to find a message by its place, seconds each time, and to search by date it goes
-  // through every mail, a minute and more. By id it takes no time. So this asks once for the ids of the newest ones.
-  const newest = (top, name, date) => {
-    const inner = get(() => top.mailboxes(), []), boxes = inner.length ? inner : [top], found = [];
-    let answers = 0;
+  // Goes through the mailboxes of one kind. True if everything recent was reached.
+  const look = (kind, top, date, seconds, fresh, seen) => {
+    const inner = get(() => top.mailboxes(), []), boxes = inner.length ? inner : [top], end = Date.now() + seconds * 1000;
+    const name = (id) => (kind === "sent" ? "sent-" : "") + id;
+    let answers = 0, all = true;
     boxes.forEach((box, k) => {
-      const ids = (from, to) => get(() => script(batch(name, inner.length ? k + 1 : 0, from, to)), null);
-      const dated = (list) => (list || []).map((id) => get(() => { const m = box.messages.byId(Number(id)); return [m, m[date]()]; }, null)).filter(Boolean);
-      const old = (list) => !list.length || list[0][1] <= since || list[list.length - 1][1] > list[0][1];
-      let list = dated(ids(1, job.most)), n = null;
-      if (!list.length) { // fewer mails than asked for, or this way does not work here
-        n = get(() => box.messages.length, null);
-        if (n === null) { cut = true; return; }
-        if (n) list = dated(ids(1, Math.min(n, job.most)));
-      }
-      answers++;
-      if (list.length && old(list)) list = list.concat(dated(ids(-list.length, -1))); // the newest are at the end here
-      if (!list.length && n) { // one by one, as many as there is time for
-        const at = (i) => get(() => { const m = box.messages[i](); return [m, m[date]()]; }, null);
-        const first = at(0), last = at(n - 1), back = first && last && last[1] > first[1];
-        for (let i = 0, older = 0; i < n && list.length < job.most && older < 10; i++) {
-          if (Date.now() >= end) { cut = true; break; }
-          const x = at(back ? n - 1 - i : i);
-          if (x && x[1] > since) { list.push(x); older = 0; } else older++;
+      const where = kind + k, stop = Date.now() + (end - Date.now()) / (boxes.length - k), have = [];
+      for (const h of (job.have || []).filter((x) => x.box === where).sort((a, b) => b.ts - a.ts)) {
+        try {
+          const m = box.messages.byId(Number(h.id.replace("sent-", "")));
+          m.id();
+          add(m, { id: h.id, known: true, text: null, ...seen(m) });
+          have.push(h.id);
+        } catch (e) {
+          if (e.errorNumber === -1743) throw e;
+          if (e.errorNumber === -1728 || e.errorNumber === -1719) part.gone.push(h.id); // it is gone or moved
+          else all = false;
         }
       }
-      found.push(...list);
+      if (have.length) keep();
+
+      const at = (i) => { part.took.looked++; return get(() => { const m = box.messages[i](); return [m, name(m.id()), m[date]()]; }, null); };
+      const recent = (x) => x && x[2] > since;
+      let x = at(0), n = null, place = (i) => i;
+      if (!recent(x)) { // nothing new, or the newest are at the other end
+        n = get(() => box.messages.length, null);
+        if (n === null) { all = false; return; }
+        x = n > 1 ? at(n - 1) : null;
+        if (!recent(x)) { answers++; return; }
+        place = (j) => n - 1 - j;
+      }
+      answers++;
+      const met = new Set(have);
+      for (let i = 0, count = have.length, older = 0, skipped = have.length < 2; ; ) {
+        if (!recent(x)) older++;
+        else if (!met.has(x[1])) {
+          older = 0; count++; met.add(x[1]);
+          add(x[0], { id: x[1], box: where, ts: secs(x[2]), text: null, ...seen(x[0]), ...fresh(x[0]) });
+          keep();
+        } else if (!skipped) { // the known ones are next to each other if the oldest is where it should be
+          skipped = true;
+          const last = at(place(i + have.length - 1));
+          if (last && last[1] === have[have.length - 1]) i += have.length - 1;
+        }
+        i++;
+        if (older > 1 || (count >= job.most && skipped) || (n !== null && i >= n)) break;
+        if (!wanted || Date.now() >= stop) { all = false; break; }
+        x = at(place(i));
+      }
     });
     if (!answers) throw new Error("no answer");
-    const seen = new Set();
-    const fresh = found.filter(([m, d]) => { const id = String(m.id()); return d > since && !seen.has(id) && seen.add(id); });
-    part.took.found += fresh.length;
-    return fresh.sort((a, b) => b[1] - a[1]).slice(0, job.most);
-  };
-  const add = (m, item) => {
-    items.push(item);
-    if (!known.has(item.id)) texts.push([m, item]);
-    keep();
+    return all;
   };
 
-  end = Date.now() + job.seconds * 1000;
-  const inbox = newest(app.inbox, "inbox", "dateReceived");
-  part.took.search = (Date.now() - began) / 1000;
-  end = Date.now() + job.seconds * 1000; // what was found is always read
-  for (const [m, date] of inbox) {
-    if (!more()) break;
-    const from = person(get(() => m.sender(), ""));
-    add(m, {
-      id: String(m.id()), mid: get(() => m.messageId(), ""), name: from.name, address: from.address,
-      reply_to: person(get(() => m.replyTo(), "")).address, to: [], subject: get(() => m.subject(), ""), ts: secs(date),
-      read: get(() => m.readStatus(), true), flagged: get(() => m.flaggedStatus(), false), replied: get(() => m.wasRepliedTo(), false),
-      bulk: false, sent: false, text: null,
-    });
-  }
-  const all = !cut;
-  cut = false;
-  end = Date.now() + job.seconds * 500;
-  let sent = [];
+  const who = (m) => { const p = person(get(() => m.sender(), "")); return { mid: get(() => m.messageId(), ""), name: p.name, address: p.address, subject: get(() => m.subject(), "") }; };
+  let all = look("inbox", app.inbox, "dateReceived", job.seconds,
+    (m) => ({ ...who(m), reply_to: person(get(() => m.replyTo(), "")).address }),
+    (m) => ({ read: get(() => m.readStatus(), true), flagged: get(() => m.flaggedStatus(), false), replied: get(() => m.wasRepliedTo(), false) }));
   part.took.inbox = (Date.now() - began) / 1000;
-  try { sent = newest(app.sentMailbox, "sent mailbox", "dateSent"); } catch (e) { cut = true; }
-  end = Date.now() + job.seconds * 500;
-  for (const [m, date] of sent) {
-    if (!more()) break;
-    const from = person(get(() => m.sender(), ""));
-    add(m, {
-      id: "sent-" + m.id(), mid: get(() => m.messageId(), ""), name: from.name, address: from.address, reply_to: "",
-      to: get(() => m.toRecipients().map((r) => r.address()), []), subject: get(() => m.subject(), ""), ts: secs(date),
-      read: true, flagged: false, replied: false, bulk: false, sent: true, text: null,
-    });
-  }
-  part.whole = all && !cut;
+  try {
+    all = look("sent", app.sentMailbox, "dateSent", job.seconds / 3,
+      (m) => ({ ...who(m), to: get(() => m.toRecipients().map((r) => r.address()), []) }), () => ({ read: true, sent: true })) && all;
+  } catch (e) { all = false; }
+  part.whole = all;
   part.took.all = (Date.now() - began) / 1000;
   keep();
 
@@ -149,7 +128,7 @@ const str = (v) => get(() => ObjC.unwrap(v), "");
 let each = (list, f) => { const out = []; for (let i = 0; i < Number(list.count); i++) { const x = f(list.objectAtIndex(i)); if (x) out.push(x); } return out; };
 
 function readCalendar(store, job) {
-  if (!allowed(store, 0, job.ask)) return { state: "denied" };
+  if (!allowed(store, 0, job.ask)) return { state: status(0) ? "denied" : "unasked" };
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const at = (days) => $.NSDate.dateWithTimeIntervalSince1970(today.getTime() / 1000 + days * 86400);
   const found = store.eventsMatchingPredicate(store.predicateForEventsWithStartDateEndDateCalendars(at(-1), at(job.ahead), $()));
@@ -168,7 +147,7 @@ function readCalendar(store, job) {
 }
 
 function readReminders(store, job) {
-  if (!allowed(store, 1, job.ask)) return { state: "denied" };
+  if (!allowed(store, 1, job.ask)) return { state: status(1) ? "denied" : "unasked" };
   let got = null;
   const open = store.predicateForIncompleteRemindersWithDueDateStartingEndingCalendars($(), $(), $());
   // This runs on another thread, where using any macOS object ends the app. So it only keeps the list.

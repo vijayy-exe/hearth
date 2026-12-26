@@ -2,6 +2,17 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.5.2, 2026-12-26
+
+Changed
+- The Today page no longer waits for Mail. It says how many mails were found so far, and shows them while the rest is read
+- Mails that Hearth knows are refreshed by their id, which is quick. Only new ones are looked up, and a read that runs out of
+  time goes on where it stopped
+
+Fixed
+- Asking Mail for 80 mails in one request, new in 1.5.1, made it hang on a real inbox. That is gone again
+- After an update the page said that macOS had not allowed the calendar. It now says to press Read again
+
 ## 1.5.1, 2026-12-26
 
 Fixed

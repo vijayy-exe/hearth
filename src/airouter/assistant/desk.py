@@ -29,6 +29,7 @@ TRIES = 3
 STATES = {
     "closed": "Mail is not open, so new mail is not seen yet.",
     "denied": "macOS has not allowed this. Open System Settings, Privacy & Security, and allow Hearth Assistant.",
+    "unasked": "Hearth was updated, so macOS has to ask you again. Press Read again and allow it.",
     "slow": "It took too long to answer.",
     "failed": "It could not be read.",
 }
@@ -101,8 +102,10 @@ class Desk:
     def todos(self) -> list[Todo]:
         return [Todo.model_validate(x) for x in self._items("reminders")]
 
-    def fill(self, got: dict, days: int = 14) -> None:
-        """Take in what the helper read. A part that could not be read keeps its last good copy."""
+    def fill(self, got: dict, days: int = 14, live: bool = False) -> None:
+        """Take in what the helper read. A part that could not be read keeps its last good copy.
+
+        Live means that the helper is still reading."""
         problems = {}
         for kind, shape in KINDS.items():
             part = got.get(kind)
@@ -114,10 +117,20 @@ class Desk:
             if part.get("took"):
                 self.put("took", part["took"])  # how many mails and seconds, to see where a slow read got stuck
             old = {x["id"]: x for x in self._items(kind)}
-            whole = part.get("whole", True)  # a read that stopped early says nothing about what it did not reach
+            whole = not live and part.get(
+                "whole", True
+            )  # a read that stopped early says nothing about what it did not reach
             first = time.time() - days * 86400
             rows = {} if whole else {i: json.dumps(x) for i, x in old.items() if x.get("ts", first) >= first}
+            for i in part.get("gone", []):
+                rows.pop(i, None)
+            if kind == "mail" and not live:
+                self.put("partial", not whole)
             for raw in part.get("items", []):
+                if isinstance(raw, dict) and raw.get("known"):
+                    if not (was := old.get(str(raw.get("id")))):
+                        continue
+                    raw = {**was, **raw, "bulk": raw.get("bulk") or was.get("bulk", False)}
                 if isinstance(raw, dict) and raw.get("text", "") is None:
                     was = old.get(str(raw.get("id")), {})
                     raw = {**raw, "text": was.get("text", ""), "bulk": raw.get("bulk") or was.get("bulk", False)}
@@ -126,17 +139,21 @@ class Desk:
                 except ValidationError:
                     continue
                 if isinstance(item, Mail) and not item.text:
-                    item.tries = old.get(item.id, {}).get("tries", 0) + bool(raw.get("tried"))
+                    item.tries = old.get(item.id, {}).get("tries", 0) + bool(raw.get("tried") and not live)
                 rows[item.id] = item.model_dump_json()  # type: ignore[attr-defined]
             self.db.execute("DELETE FROM items WHERE kind=?", (kind,))
             self.db.executemany("INSERT INTO items VALUES(?,?,?)", [(kind, i, b) for i, b in rows.items()])
         self.db.commit()
+        if live:
+            return
         self.put("problems", problems)
         self.put("refreshed", time.time())
 
     def waiting(self) -> bool:
-        """True while there are mails whose text was not asked for yet, and Mail did answer last time."""
-        return not self.get("problems") and any(not m.text and not m.tries for m in self.every_mail())
+        """True while there are mails or texts that there was no time for, and Mail did answer last time."""
+        if "mail" in self.get("problems", {}):
+            return False
+        return self.get("partial", False) or any(not m.text and not m.tries for m in self.every_mail())
 
     def search(self, question: str, k: int = 6) -> list[tuple[str, int, str]]:
         """Mail and events that share the rarest words with the question, as (label, line, text)."""
@@ -188,17 +205,40 @@ def refresh(s: Session, ask: bool = False) -> str:
             if d.get("sample"):
                 clear(d)
             job: dict[str, Any] = {k: bool(cfg[k]) for k in KINDS}
-            job |= {"days": int(cfg["mail_days"]), "ahead": AHEAD, "most": MOST, "ask": ask, "seconds": 30}
+            job |= {
+                "days": int(cfg["mail_days"]),
+                "ahead": AHEAD,
+                "most": MOST,
+                "ask": ask,
+                "seconds": 150 if ask else 40,
+            }
             mails = d.every_mail()
             job["known"] = [m.id for m in mails if m.text or m.tries >= TRIES]
+            first = time.time() - job["days"] * 86400
+            job["have"] = [{"id": m.id, "box": m.box, "ts": m.ts} for m in mails if m.box and m.ts > first]
             job["again"] = [m.id for m in mails if m.tries]
-            d.fill(connect.run(job, 300 if ask else 90), job["days"])
+            if not ask:
+                d.fill(connect.run(job, 90), job["days"])
+                return ""
+
+            def live(got: dict) -> None:
+                d.fill(got, job["days"], live=True)
+                part = got.get("mail", {})
+                new = [x for x in part.get("items", []) if not x.get("known")]
+                texts = "all" in part.get("took", {})  # the mails are found, their texts are being read
+                d.put("reading", {"since": began, "found": len(new), "texts": texts})
+
+            began = time.time()
+            live({})
+            d.fill(connect.run(job, 300, live), job["days"])
             return ""
         except connect.HelperError as e:
             d.put("tried", time.time())  # so the background process waits before it tries again
             d.put("problems", {"mail and calendar": str(e)})
             return str(e)
         finally:
+            if ask:
+                d.put("reading", None)
             d.close()
 
 
