@@ -25,6 +25,7 @@ DEFAULTS = {"enabled": False, "mail": True, "calendar": True, "reminders": True,
 DEFAULTS |= {"mail_days": 14, "refresh_minutes": 15}
 AHEAD = 14
 MOST = 80
+TRIES = 3
 STATES = {
     "closed": "Mail is not open, so new mail is not seen yet.",
     "denied": "macOS has not allowed this. Open System Settings, Privacy & Security, and allow Hearth Assistant.",
@@ -110,17 +111,18 @@ class Desk:
             if part.get("state") != "ok":
                 problems[kind] = STATES.get(str(part.get("state")), STATES["failed"])
                 continue
-            old = {x["id"]: x.get("text", "") for x in self._items(kind)}
+            old = {x["id"]: x for x in self._items(kind)}
             rows = {}
             for raw in part.get("items", []):
                 if isinstance(raw, dict) and raw.get("text", "") is None:
-                    raw = {**raw, "text": old.get(str(raw.get("id")), "")}
-                    if was := next((x for x in self._items(kind) if x["id"] == str(raw.get("id"))), None):
-                        raw["bulk"] = was.get("bulk", False)
+                    was = old.get(str(raw.get("id")), {})
+                    raw = {**raw, "text": was.get("text", ""), "bulk": raw.get("bulk") or was.get("bulk", False)}
                 try:
                     item = shape.model_validate(raw)
                 except ValidationError:
                     continue
+                if isinstance(item, Mail) and not item.text:
+                    item.tries = old.get(item.id, {}).get("tries", 0) + 1
                 rows[item.id] = item.model_dump_json()  # type: ignore[attr-defined]
             self.db.execute("DELETE FROM items WHERE kind=?", (kind,))
             self.db.executemany("INSERT INTO items VALUES(?,?,?)", [(kind, i, b) for i, b in rows.items()])
@@ -179,7 +181,9 @@ def refresh(s: Session, ask: bool = False) -> str:
                 clear(d)
             job: dict[str, Any] = {k: bool(cfg[k]) for k in KINDS}
             job |= {"days": int(cfg["mail_days"]), "ahead": AHEAD, "most": MOST, "ask": ask, "seconds": 30}
-            job["known"] = [m.id for m in d.every_mail()]
+            mails = d.every_mail()
+            job["known"] = [m.id for m in mails if m.text or m.tries >= TRIES]
+            job["again"] = [m.id for m in mails if not m.text]
             d.fill(connect.run(job, 300 if ask else 90))
             return ""
         except connect.HelperError as e:

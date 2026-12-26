@@ -29,6 +29,7 @@ class Mail(BaseModel):
     bulk: bool = False  # sent to a list
     sent: bool = False  # written by the account holder
     text: Annotated[str, cut(4000)] = ""
+    tries: int = 0  # how often it came without a text
 
     @property
     def who(self) -> str:

@@ -197,9 +197,12 @@ const old = new Date(Date.now() - 40 * 864e5), now = new Date();
 const base = {messageId: "m1", subject: "Hi", sender: "Priya N <priya@example.com>", replyTo: "", dateReceived: now,
   dateSent: now, readStatus: false, flaggedStatus: false, wasRepliedTo: false, content: "Body?", allHeaders: "List-Id: x"};
 const M = {running: () => RUNNING, inbox: {messages: list([one({...base, id: 7}), one({...base, id: 8, dateReceived: old}),
-  one({...base, id: 9, content: "SECRET", allHeaders: ""})])},
+  one({...base, id: 9, content: "SECRET", allHeaders: ""}),
+  {...one({...base, id: 11}), content: () => { throw new Error("timed out"); }}])},
   sentMailbox: {messages: list([{...one({...base, id: 5}), toRecipients: () => [one({address: "sam@example.com"})]}])}};
-run = () => JSON.stringify(readMail(M, {days: 14, known: ["9"], most: 50, seconds: SECONDS}));
+const saves = [];
+run = () => { const r = readMail(M, {days: 14, known: ["9"], most: 50, seconds: SECONDS}, (x) => saves.push(JSON.stringify(x)));
+  return JSON.stringify({...r, first: JSON.parse(saves[0] || "null"), saves: saves.length}); };
 """
 
 
@@ -217,13 +220,17 @@ def test_helper_script_reads_only_what_it_should(tmp_path):
         return json.loads(r.stdout)
 
     got = run("true")
+    first = got.pop("first")
+    assert len(first["items"]) == 4 and all(m["text"] is None for m in first["items"])  # all are saved before any text
+    assert got.pop("saves") == 4  # and again after each text, so one that hangs costs only itself
+    assert next(m for m in got["items"] if m["id"] == "11")["text"] is None
     items = {m["id"]: Mail.model_validate(m) for m in got["items"] if m["text"] is not None}
     assert got["state"] == "ok" and set(items) == {"7", "sent-5"}
     assert items["7"].address == "priya@example.com" and items["7"].name == "Priya N" and items["7"].bulk
     assert items["sent-5"].sent and items["sent-5"].to == ["sam@example.com"]
     assert next(m for m in got["items"] if m["id"] == "9")["text"] is None  # read before, so not read again
-    assert run("false") == {"state": "closed"}
-    assert run("true", "-1") == {"state": "ok", "items": []}  # out of time, it keeps what it has
+    assert run("false")["state"] == "closed"
+    assert run("true", "-1")["items"] == []  # out of time, it keeps what it has
 
 
 # macOS answers on another thread. In an app, unlike in osascript, touching its objects there ends the program.
@@ -259,6 +266,29 @@ def test_helper_app_survives_answers_from_another_thread(tmp_path):
     assert got["seconds"] < 5  # the yes was noticed at once
 
 
+WHOLE = """
+readCalendar = () => ({state: "ok", items: [1]});
+readReminders = () => { throw new Error("broken"); };
+readMail = (app, job, save) => { const kept = save({state: "ok", items: [2]}); return {state: "ok", items: [2, kept, job.known]}; };
+"""
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="needs osacompile")
+def test_helper_app_delivers_every_part(tmp_path):
+    src, app = tmp_path / "t.js", tmp_path / "T.app"
+    src.write_text(connect.SCRIPT.read_text() + WHOLE)
+    subprocess.run(["osacompile", "-l", "JavaScript", "-o", app, src], check=True, capture_output=True, timeout=30)
+    (tmp_path / "job.json").write_text(json.dumps({"mail": True, "calendar": True, "reminders": True, "known": ["9"]}))
+    args = [app / "Contents/MacOS/applet", "--hearth", tmp_path]
+    r = subprocess.run(args, check=False, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-300:]
+    assert json.loads((tmp_path / "out.json").read_text()) == {
+        "calendar": {"state": "ok", "items": [1]},
+        "reminders": {"state": "failed"},
+        "mail": {"state": "ok", "items": [2, True, ["9"]]},
+    }
+
+
 def test_helper_script_can_only_read():
     src = "\n".join(x for x in connect.SCRIPT.read_text().splitlines() if not x.startswith("//"))
     for word in ("send(", "delete", "saveEvent", "removeEvent", "saveReminder", ".make(", "doShellScript", "OutgoingMessage",
@@ -284,20 +314,61 @@ def test_what_was_read_before_a_crash_or_a_stop_is_kept(monkeypatch):
     config.data_dir().mkdir(parents=True, exist_ok=True)
     job = {"calendar": True, "reminders": True, "mail": False}
 
-    def crash(app, folder, timeout):
+    def crash(app, folder, timeout, done):
         Path(folder, "out.json").write_text('{"calendar": {"state": "ok", "items": []}}')
+        return "failed"
 
-    def hang(app, folder, timeout):
-        crash(app, folder, timeout)
-        raise subprocess.TimeoutExpired("open", timeout)
+    def hang(*a):
+        crash(*a)
+        return "slow"
 
     monkeypatch.setattr(connect, "_tool_open", crash)
     assert READ(job) == {"calendar": {"state": "ok", "items": []}, "reminders": {"state": "failed"}}
     monkeypatch.setattr(connect, "_tool_open", hang)
     assert READ(job)["reminders"] == {"state": "slow"}
-    monkeypatch.setattr(connect, "_tool_open", lambda *a: None)
+    monkeypatch.setattr(connect, "_tool_open", lambda *a: "failed")
     with pytest.raises(connect.HelperError, match="no answer"):
         READ(job)
+
+
+def test_a_stuck_mail_does_not_hold_up_the_rest(monkeypatch, tmp_path):
+    fake = tmp_path / "open"
+    fake.write_text('#!/bin/sh\necho \'{"mail": {"state": "ok", "items": []}}\' > "$1/out.json"\nexec sleep 30\n')
+    fake.chmod(0o700)
+    config.data_dir().mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(connect, "build", lambda: Path("x"))
+    monkeypatch.setattr(connect, "command", lambda app, folder: [str(fake), folder])
+    monkeypatch.setattr(connect, "QUIET", 0.5)
+    began = time.time()
+    assert READ({"mail": True})["mail"] == {"state": "ok", "items": []}
+    assert time.time() - began < 5
+    assert READ({"mail": True, "calendar": True}, 1)["calendar"] == {"state": "slow"}  # may wait for a person's yes
+
+
+def test_a_mail_without_its_text_is_asked_for_again(conf, monkeypatch):  # noqa: F811
+    config.set_policy(conf / "policy.toml", {"assistant.enabled": True})
+    known, text = [], [None]
+
+    def run(job, timeout=0):
+        known.append(job["known"])
+        base = {"ts": time.time(), "address": "priya@example.com"}
+        done = {**base, "id": "1", "text": None if "1" in job["known"] else "Hello"}
+        return {"mail": {"state": "ok", "items": [done, {**base, "id": "2", "text": text[0]}]}}
+
+    monkeypatch.setattr(connect, "run", run)
+    for _ in range(5):
+        desk.refresh(Session())
+    assert known == [[], ["1"], ["1"], ["1", "2"], ["1", "2"]]  # asked three times, then left alone
+    d = desk.Desk(Session())
+    d.db.execute("DELETE FROM items")
+    d.db.commit()
+    desk.refresh(Session())
+    text[0] = "Can you call me?"
+    desk.refresh(Session())
+    assert {m.id: m.text for m in d.mails()} == {"1": "Hello", "2": "Can you call me?"}
+    desk.refresh(Session())
+    assert known[-1] == ["1", "2"]
+    d.close()
 
 
 def test_a_failed_read_is_shown_and_not_tried_again_at_once(conf, monkeypatch):  # noqa: F811

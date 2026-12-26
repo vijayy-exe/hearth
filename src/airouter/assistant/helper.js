@@ -11,11 +11,11 @@ function person(text) {
   return m ? { name: m[1], address: m[2] } : { name: "", address: (text || "").trim() };
 }
 
-function readMail(app, job) {
+function readMail(app, job, save = () => {}) {
   if (!app.running()) return { state: "closed" };
   const since = new Date(Date.now() - job.days * 864e5);
   const known = new Set(job.known);
-  const items = [];
+  const items = [], texts = [];
   const newest = (list, date) => {
     const all = list.whose({ [date]: { _greaterThan: since } })();
     return all.map((m) => [m, get(() => m[date](), null)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, job.most);
@@ -26,28 +26,39 @@ function readMail(app, job) {
   end = Date.now() + job.seconds * 1000;
   for (const [m, date] of inbox) {
     if (!more()) break;
-    const id = String(m.id()), old = known.has(id), from = person(get(() => m.sender(), ""));
-    const heads = old ? "" : get(() => m.allHeaders(), "");
+    const id = String(m.id()), from = person(get(() => m.sender(), ""));
     items.push({
       id, mid: get(() => m.messageId(), ""), name: from.name, address: from.address,
       reply_to: person(get(() => m.replyTo(), "")).address, to: [], subject: get(() => m.subject(), ""), ts: secs(date),
       read: get(() => m.readStatus(), true), flagged: get(() => m.flaggedStatus(), false), replied: get(() => m.wasRepliedTo(), false),
-      bulk: /^(list-id|list-unsubscribe|precedence:\s*(bulk|list)|auto-submitted:\s*auto)/im.test(heads), sent: false,
-      text: old ? null : get(() => m.content(), "").slice(0, 4000),
+      bulk: false, sent: false, text: null,
     });
+    if (!known.has(id)) texts.push([m, items[items.length - 1]]);
   }
   const sent = newest(app.sentMailbox.messages, "dateSent");
   end = Date.now() + job.seconds * 1000;
   for (const [m, date] of sent) {
     if (!more()) break;
-    const id = "sent-" + m.id(), old = known.has(id), from = person(get(() => m.sender(), ""));
+    const id = "sent-" + m.id(), from = person(get(() => m.sender(), ""));
     items.push({
       id, mid: get(() => m.messageId(), ""), name: from.name, address: from.address, reply_to: "",
       to: get(() => m.toRecipients().map((r) => r.address()), []), subject: get(() => m.subject(), ""), ts: secs(date),
-      read: true, flagged: false, replied: false, bulk: false, sent: true, text: old ? null : get(() => m.content(), "").slice(0, 4000),
+      read: true, flagged: false, replied: false, bulk: false, sent: true, text: null,
     });
+    if (!known.has(id)) texts.push([m, items[items.length - 1]]);
   }
-  return { state: "ok", items };
+  // Mail can stop answering for minutes at a text it has not downloaded. So all the rest is saved first, then text by
+  // text, and what failed before comes last. Hearth stops waiting when nothing new is saved for a while.
+  const part = { state: "ok", items }, again = new Set(job.again);
+  save(part);
+  texts.sort((a, b) => again.has(a[1].id) - again.has(b[1].id));
+  for (const [m, item] of texts) {
+    if (!item.sent) item.bulk = /^(list-id|list-unsubscribe|precedence:\s*(bulk|list)|auto-submitted:\s*auto)/im.test(get(() => m.allHeaders(), ""));
+    const text = get(() => m.content(), null);
+    item.text = text === null ? null : text.slice(0, 4000);
+    if (save(part) === false) break; // Hearth has stopped waiting
+  }
+  return part;
 }
 
 function wait(done, seconds) {
@@ -113,12 +124,17 @@ function run() {
   if (!args.includes("--hearth") || !folder) return; // opened by hand, there is nothing to do
   const job = JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError(folder + "/job.json", 4, null)));
   const out = {}, store = $.EKEventStore.alloc.init;
+  const save = (name, got) => { // kept if something later fails
+    out[name] = got;
+    return Boolean($(JSON.stringify(out)).writeToFileAtomicallyEncodingError(folder + "/out.json", true, 4, null));
+  };
   const part = (name, read) => {
     if (!job[name]) return;
-    try { out[name] = read(); } catch (e) { out[name] = { state: e.errorNumber === -1743 ? "denied" : "failed" }; }
-    $(JSON.stringify(out)).writeToFileAtomicallyEncodingError(folder + "/out.json", true, 4, null); // kept if a later part fails
+    let got;
+    try { got = read(); } catch (e) { got = { state: e.errorNumber === -1743 ? "denied" : "failed" }; }
+    save(name, got);
   };
   part("calendar", () => readCalendar(store, job));
   part("reminders", () => readReminders(store, job));
-  part("mail", () => readMail(Application("Mail"), job));
+  part("mail", () => readMail(Application("Mail"), job, (got) => save("mail", got)));
 }

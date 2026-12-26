@@ -2,6 +2,12 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.4.4, 2026-12-26
+
+Fixed
+- A mail that the Mail app was slow to hand over stayed without its text for good. It is now asked for up to three times
+- One such mail no longer holds up the whole page. Sender, subject and date of every mail are read first, then the texts
+
 ## 1.4.3, 2026-12-26
 
 Fixed
