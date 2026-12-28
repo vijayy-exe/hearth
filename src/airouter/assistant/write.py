@@ -109,7 +109,10 @@ def mailto(m: Mail, body: str) -> str:
 
 
 def message_link(m: Mail) -> str:
-    """Opens the original in Apple Mail."""
+    """Opens the original in Apple Mail, or in Gmail if it came from there."""
+    if m.box == "gmail":
+        number = m.id.lstrip("gs")
+        return f"https://mail.google.com/mail/#all/{int(number):x}" if number.isdecimal() else ""
     return (
         f"message:{quote('<' + m.mid.strip('<>') + '>', safe='') if not m.mid.startswith('<') else quote(m.mid, safe='')}"
         if m.mid

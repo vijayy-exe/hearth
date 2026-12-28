@@ -5,7 +5,18 @@ it. `ask today` shows the same in a terminal. "See a sample day" on the page sho
 
 ## Connect
 Press Connect on the Today page, or run `ask assistant connect`. macOS then asks you about each app. It works with any
-account that is set up in Apple Mail and Apple Calendar, such as iCloud, Gmail or Outlook. Hearth never sees a password.
+account that is set up in Apple Mail and Apple Calendar, such as iCloud, Gmail or Outlook. Hearth sees no password this way.
+
+## Gmail without the Mail app
+The Mail app can take seconds to find each mail. `ask gmail on` reads Gmail directly instead, and the Mail app can stay
+closed. Calendar and reminders still come from this Mac.
+
+1. Turn on 2-Step Verification in your Google account, if it is off.
+2. Make an app password at https://myaccount.google.com/apppasswords. Some work and school accounts do not allow it.
+3. Run `ask gmail on` in a terminal and type the address and the app password there.
+
+An app password opens all of your mail, also to send, so treat it like a key. Hearth keeps it in the Keychain and has code
+only to read. `ask gmail off` deletes it on this Mac. Revoke it at Google as well.
 
 ## What you get
 | Part | How it is found |
@@ -26,7 +37,7 @@ account that is set up in Apple Mail and Apple Calendar, such as iCloud, Gmail o
 - The rules read English. Mail in other languages is still found by flags and question marks.
 - The rules can miss a request or list one that needs nothing. Press "Not needed" to hide a mail.
 - Dates such as 3/4 are ignored, since they can mean two days.
-- The Mail app must be open for new mail to be seen.
+- The Mail app must be open for new mail to be seen, unless Gmail is read directly.
 - A mail that passes the suspicious check can still be a trick.
 
 ## How it reads
@@ -34,13 +45,22 @@ Hearth makes a small app, Hearth Assistant, on your Mac from `src/airouter/assis
 to that app and not to your terminal. You can take it back in System Settings, Privacy & Security. The app writes what
 it read to a file in a folder only you can open, and Hearth deletes that file at once.
 
-The copy Hearth keeps is `desk.db`: 14 days of inbox and sent mail, at most 80 of each and 4,000 characters of a mail,
+The copy Hearth keeps is `desk.db`: 14 days of inbox and sent mail, at most 80 of each, or 300 with Gmail read directly, and 4,000 characters of a mail,
 events up to two weeks ahead, and open reminders. It is encrypted when the main database is. It is never backed up or
 exported. `ask assistant off` deletes it.
 
 Settings are under `[assistant]` in `policy.toml` and on the Settings page.
 
+With Gmail, `gmail.py` opens one connection each for inbox and sent mail to imap.gmail.com, checked with the Mac's
+certificates. Mailboxes are opened read only and no mail is marked as read. The first 64,000 bytes of a mail are fetched, so
+attachments are mostly left out, and pictures and links in a mail are never loaded. After a refused password Hearth does
+not try again until you ask it to, since many wrong tries can lock an account.
+
 ## Tested, and not tested
+Gmail reading was tested against a made up server that refuses every command that does not read, with dropped connections,
+wrong passwords and hostile mails. It was not tested with a real Gmail account. The link to open a mail in Gmail was not
+tested there either.
+
 The rules, the page and the helper's code were tested with made up data. The helper app was built, signed and started on
 macOS 26.7 without permission, and answered that it had none. The first real
 connection, on 2026-12-26, crashed before it reached Mail. That is fixed in 1.4.3 and covered by a test in a real app.

@@ -438,7 +438,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
         if action in ("connect", "refresh") and not reads:
             with opened() as s:
                 d = desk.Desk(s)
-                d.put("reading", {"since": time.time(), "found": 0, "texts": False})
+                d.put("reading", {"since": time.time(), "found": 0, "texts": False, "gmail": desk.settings(s)["gmail"]})
                 d.close()
             reads.add(task := asyncio.create_task(read()))
             task.add_done_callback(reads.discard)

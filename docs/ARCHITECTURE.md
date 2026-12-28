@@ -25,7 +25,7 @@ Router: privacy → capability → quota headroom → quality/latency score
   └─ Sandboxed tools, run by a person: patch, shell
         │
 SQLite WAL: usage ledger, quota state, exact cache, jobs, audit hash chain, FTS + vectors
-macOS Keychain: API keys
+macOS Keychain: API keys, Gmail app password
 ```
 
 ## Local models (verify with `ollama list` before enabling)
@@ -57,7 +57,7 @@ quiet minutes. With the launchd agent, macOS opens the socket and starts it on u
 
 ## Assistant
 `assistant/helper.js` becomes a small signed app that reads Mail by Apple events and Calendar and Reminders by EventKit.
-`desk.py` keeps the copy, `think.py` finds what matters and writes the brief with rules, `write.py` asks a local model for
+`gmail.py` reads mail from Gmail over IMAP instead, if a person turned that on. `desk.py` keeps the copy, `think.py` finds what matters and writes the brief with rules, `write.py` asks a local model for
 reply drafts, `when.py` reads dates, and `reminders.py` keeps Hearth's own reminders. `tick` runs in the daemon.
 
 ## Paid models

@@ -45,6 +45,10 @@ rest in private. One person maintains Hearth, so there is no promised answer tim
 | Paid keys only from the Keychain, only to the vendor | providers/anthropic.py, `hard_rule` | test_claude_streams_with_our_key_and_a_ceiling, test_paid_only_goes_to_the_known_vendors |
 | Mail and calendar only after a yes | assistant/desk.py `refresh` | test_nothing_is_read_before_a_person_connects |
 | The helper can only read | assistant/helper.js | test_helper_script_can_only_read |
+| Gmail only after a yes, one server, certificate checked | assistant/gmail.py, cli_assistant.py | test_only_googles_server_over_a_checked_connection, test_without_a_saved_password_nothing_is_contacted |
+| Gmail is only read | assistant/gmail.py | the made up server in test_gmail.py fails every test that sends another command |
+| The Gmail password stays in the Keychain, is never shown and can be removed | cli_assistant.py | test_setup_saves_the_password_only_in_the_keychain_and_off_removes_it, test_password_and_mail_leave_no_trace |
+| A refused password is not tried again by itself | assistant/desk.py | test_a_refused_password_is_not_tried_again_by_itself |
 | Mail copy is private, apart, and follows encryption | assistant/desk.py | test_mail_is_kept_apart_private_and_only_while_connected, test_an_unencrypted_desk_never_sits_beside_an_encrypted_database |
 | Mail goes to models on this Mac only | assistant/write.py, web/app.py | test_model_text_stays_on_this_mac_and_is_not_saved, test_chat_can_ask_about_mail_only_in_private |
 | Mail text cannot add links or scripts to a page | web/templates/today.html | test_today_page_shows_facts_and_safe_links |

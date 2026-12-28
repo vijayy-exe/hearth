@@ -17,7 +17,8 @@ Project: Hearth (folder `ai-router`, package `airouter`), CLI `ask`. Read `docs/
    proxies, OAuth token extraction, quota farming, cloud hosting. A web UI is allowed only as the local dashboard in
    `docs/ROADMAP_V1_1.md` Phase C, bound to 127.0.0.1. See `docs/DECISIONS.md`, 2026-12-25.
 8. The assistant only reads Mail, Calendar and Reminders, after a person connects it. `helper.js` never sends, changes or
-   deletes, and never uses the network. What it reads is private, stays in `desk.db`, and is never backed up or logged.
+   deletes, and never uses the network. `gmail.py` runs only after `ask gmail on`, connects to imap.gmail.com and nothing
+   else, and uses only commands that read. What they read is private, stays in `desk.db`, and is never backed up or logged.
 9. Model IDs and free limits change. Verify against vendor consoles and `ollama list`; never invent IDs.
 
 ## Status

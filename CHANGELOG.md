@@ -2,6 +2,14 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.6.0, 2026-12-28
+
+Added
+- `ask gmail on` reads mail straight from Gmail, without the Mail app. It is off until you turn it on. It needs an app
+  password from your Google account, which is kept in the Keychain. Hearth only reads, and `ask gmail off` deletes the
+  password and the copy of the mail
+- Up to 300 mails each of inbox and sent mail that way. After the first read only new mails are fetched
+
 ## 1.5.2, 2026-12-26
 
 Changed

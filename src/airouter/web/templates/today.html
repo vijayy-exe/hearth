@@ -16,7 +16,7 @@
 <p class="busy dim" role="status">Writing on this Mac. It can take half a minute…</p></form>
 <div class="draft"></div>
 {% endif %}
-<div class="row acts">{% if m|message %}<a class="button quiet" href="{{ m|message }}">Open the original</a>{% endif %}
+<div class="row acts">{% if m|message %}<a class="button quiet" href="{{ m|message }}"{% if m.box == "gmail" %} target="_blank" rel="noopener noreferrer"{% endif %}>Open the original</a>{% endif %}
 <form hx-post="/today/remind"><input type="hidden" name="text" value="{{ "Answer " if need else "Ask again: " }}{{ (m.who if need else m.subject)|short(80) }} tomorrow 9am"><button class="quiet">Remind me tomorrow</button></form>
 <form hx-post="/today/hide"><input type="hidden" name="id" value="{{ m.id }}"><button class="plain">Not needed</button></form></div>
 </details>

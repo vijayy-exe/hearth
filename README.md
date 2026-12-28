@@ -81,9 +81,10 @@ Open Today and press Connect, or see a sample day first. Everything on the page 
 ask today                           # meetings, mail that needs you, promises, reminders
 ask remind call Ravi tomorrow 5pm   # or "water the plants every Monday 8am"
 ask assistant connect               # macOS asks you too. Undo with: ask assistant off
+ask gmail on                        # optional and faster: Gmail directly, without the Mail app
 ```
 
-Mail and calendar are read on this Mac, by rules and models on this Mac. A reply draft opens in your own mail app and is
+Only rules and models on this Mac read your mail and calendar. A reply draft opens in your own mail app and is
 sent only when you press Send there. See [the assistant](docs/ASSISTANT.md).
 
 ## How it picks a model

@@ -17,12 +17,12 @@ from pydantic import BaseModel, ValidationError
 from ..config import data_dir
 from ..session import Session
 from ..store import crypto
-from . import connect
+from . import connect, gmail
 from .model import Event, Mail, Todo
 
 KINDS: dict[str, type[BaseModel]] = {"mail": Mail, "calendar": Event, "reminders": Todo}
 DEFAULTS = {"enabled": False, "mail": True, "calendar": True, "reminders": True, "brief_at": "08:00"}
-DEFAULTS |= {"mail_days": 14, "refresh_minutes": 15}
+DEFAULTS |= {"mail_days": 14, "refresh_minutes": 15, "gmail": False}
 AHEAD = 14
 MOST = 80
 TRIES = 3
@@ -32,6 +32,9 @@ STATES = {
     "unasked": "Hearth was updated, so macOS has to ask you again. Press Read again and allow it.",
     "slow": "It took too long to answer.",
     "failed": "It could not be read.",
+    "signin": "Google did not accept the app password. Make a new one and run in a terminal: ask gmail on",
+    "offline": "Gmail could not be reached. What was read before is still here.",
+    "unset": "No Gmail password is saved. In a terminal, run: ask gmail on",
 }
 
 
@@ -102,11 +105,11 @@ class Desk:
     def todos(self) -> list[Todo]:
         return [Todo.model_validate(x) for x in self._items("reminders")]
 
-    def fill(self, got: dict, days: int = 14, live: bool = False) -> None:
+    def fill(self, got: dict, days: int = 14, live: bool = False, also: dict | None = None) -> None:
         """Take in what the helper read. A part that could not be read keeps its last good copy.
 
-        Live means that the helper is still reading."""
-        problems = {}
+        Live means that the helper is still reading. Also is what went wrong elsewhere."""
+        problems = dict(also or {})
         for kind, shape in KINDS.items():
             part = got.get(kind)
             if not isinstance(part, dict):
@@ -200,7 +203,8 @@ def refresh(s: Session, ask: bool = False) -> str:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return "already reading, try again in a moment"
-        d = Desk(s)
+        d, bad = Desk(s), {}
+        direct = bool(cfg["gmail"] and cfg["mail"])
         try:
             if d.get("sample"):
                 clear(d)
@@ -212,13 +216,25 @@ def refresh(s: Session, ask: bool = False) -> str:
                 "ask": ask,
                 "seconds": 150 if ask else 40,
             }
+            began = time.time()
+            here: dict[str, Any] = {"since": began, "found": 0, "texts": False, "gmail": direct}
+            if direct:
+                job["mail"] = False
+                here["found"] = from_gmail(d, job["days"], ask, here)
+                bad = d.get("problems", {})
+                if not job["calendar"] and not job["reminders"]:
+                    return ""
+                here["texts"] = True  # the page can show the mails while the calendar is read
+            else:
+                d.db.execute("DELETE FROM items WHERE kind='mail' AND json_extract(body,'$.box')='gmail'")
+                d.db.commit()
             mails = d.every_mail()
             job["known"] = [m.id for m in mails if m.text or m.tries >= TRIES]
             first = time.time() - job["days"] * 86400
             job["have"] = [{"id": m.id, "box": m.box, "ts": m.ts} for m in mails if m.box and m.ts > first]
             job["again"] = [m.id for m in mails if m.tries]
             if not ask:
-                d.fill(connect.run(job, 90), job["days"])
+                d.fill(connect.run(job, 90), job["days"], also=bad)
                 return ""
 
             def live(got: dict) -> None:
@@ -226,20 +242,47 @@ def refresh(s: Session, ask: bool = False) -> str:
                 part = got.get("mail", {})
                 new = [x for x in part.get("items", []) if not x.get("known")]
                 texts = "all" in part.get("took", {})  # the mails are found, their texts are being read
-                d.put("reading", {"since": began, "found": len(new), "texts": texts})
+                d.put("reading", here if direct else here | {"found": len(new), "texts": texts})
 
-            began = time.time()
             live({})
-            d.fill(connect.run(job, 300, live), job["days"])
+            d.fill(connect.run(job, 300, live), job["days"], also=bad)
             return ""
         except connect.HelperError as e:
             d.put("tried", time.time())  # so the background process waits before it tries again
-            d.put("problems", {"mail and calendar": str(e)})
+            d.put("problems", bad | {"calendar and reminders" if direct else "mail and calendar": str(e)})
             return str(e)
         finally:
             if ask:
                 d.put("reading", None)
             d.close()
+
+
+def from_gmail(d: Desk, days: int, ask: bool, here: dict) -> int:
+    """Read Gmail into the desk. Returns how many mails were new."""
+    login, new = gmail.saved(), 0
+
+    def live(part: dict) -> None:
+        nonlocal new
+        new = sum(not x.get("known") for x in part["items"])
+        d.fill({"mail": part}, days, live=True)
+        if ask:
+            d.put("reading", here | {"found": new})
+
+    state = "" if login else "unset"
+    if d.get("refused") and not ask:
+        state = "signin"  # many wrong tries can lock an account, so only a person tries again
+    if ask:
+        d.put("reading", here)
+    part: dict[str, Any] = {"state": state}
+    if login and not state:
+        known = {m.id for m in d.every_mail() if m.text or m.tries}
+        try:
+            part = gmail.read(login, days, known, live)
+        except gmail.GmailError as e:
+            part = {"state": str(e)}
+        d.put("refused", part["state"] == "signin")
+    d.fill({"mail": part}, days)
+    return new
 
 
 def clear(d: Desk) -> None:

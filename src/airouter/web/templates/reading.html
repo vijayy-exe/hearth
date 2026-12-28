@@ -1,4 +1,8 @@
-{% if reading and not reading.texts %}
+{% if reading and reading.gmail and not reading.texts %}
+<p class="note" role="status" hx-get="/today/progress" hx-trigger="every 1s" hx-swap="outerHTML"><strong>{% if reading.found %}{{ reading.found }} new mail{{ "s" if reading.found != 1 }} found.</strong> Reading them now.{% else %}Asking Gmail.</strong>{% endif %} <a href="/today">Show what is there</a></p>
+{% elif reading and reading.gmail %}
+<p class="note" role="status" hx-get="/today/progress?texts=true" hx-trigger="every 2s" hx-swap="outerHTML">Your mails are here. The calendar and reminders are still being read. Allow it if macOS asks.</p>
+{% elif reading and not reading.texts %}
 <p class="note" role="status" hx-get="/today/progress" hx-trigger="every 2s" hx-swap="outerHTML">{% if reading.found %}<strong>{{ reading.found }} new mail{{ "s" if reading.found != 1 }} found so far.</strong> {% else %}<strong>Asking Mail and Calendar.</strong> Allow it if macOS asks. {% endif %}Mail can take a minute or two the first time. <a href="/today">Show what is there</a></p>
 {% elif reading %}
 <p class="note" role="status" hx-get="/today/progress?texts=true" hx-trigger="every 4s" hx-swap="outerHTML">Your mails are here. Their texts are still being read, and you can use the page meanwhile.</p>

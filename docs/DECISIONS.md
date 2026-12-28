@@ -143,3 +143,13 @@
   what was asked. A model on this Mac answers the whole question instead.
 - **There is no switch to send it anyway.** A false alarm costs a slower answer, a miss can cost an account.
 - **For a task given to another coding tool, only the task text is checked,** not the repository that tool can read.
+
+# Version 1.6 decisions, 2026-12-28
+- **Gmail can be read directly.** The account holder chose it, since the Mail app took 0.5 to 3.4 seconds to find each mail.
+  Rule 8 in CLAUDE.md changed to match. The Mail app stays the default.
+- **An app password, not a Google sign in.** A sign in that reads mail needs an app registered with Google, and a public
+  project cannot ship one safely. The cost is that an app password can do more than read. So the code only holds commands
+  that read, and the tests use a server that refuses the rest.
+- **IMAP with Python's own library.** No new dependency.
+- **The address is kept with the password.** Both are in the Keychain, so the settings file names nobody.
+- **Turning Gmail off also turns mail off.** A yes to Gmail was not a yes to the Mail app.

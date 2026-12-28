@@ -19,6 +19,7 @@ import typer
 
 from . import cli_service as service
 from . import config, migrate, secrets
+from .assistant import gmail
 from .config import data_dir, find_config_dir, load_allowlist, load_toml, set_fields
 from .policy.engine import find_model
 from .providers.base import ProviderError
@@ -26,7 +27,7 @@ from .session import DB_KEY, Session, app, clean, confirm, fail
 from .store import crypto, upkeep
 from .types import ModelEntry
 
-SECRETS = [service.daemon.TOKEN, "HEARTH_DASHBOARD_TOKEN", DB_KEY]
+SECRETS = [service.daemon.TOKEN, "HEARTH_DASHBOARD_TOKEN", DB_KEY, gmail.LOGIN]
 
 
 def say(ok: bool | None, text: str) -> None:
