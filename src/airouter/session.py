@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sys
+import threading
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from .providers.gemini import GeminiProvider
 from .providers.ollama import OllamaProvider
 from .providers.openai_compat import OpenAICompatProvider
 from .rag import Index, rerank
-from .router.router import run
+from .router.router import decide, run
 from .secrets import get_secret
 from .store import backup, crypto, upkeep
 from .store.db import Store
@@ -125,6 +126,18 @@ class Session:
             source if self.save else "",
             enforce_floor,
         )
+
+    def warm(self, tier: Tier, model: str = "") -> None:
+        """Load the model that would answer, while a person still types. Never one that is not on this Mac."""
+        if not self.policy.get("warm", True):
+            return
+        q = Request(prompt="hello", tier=tier, model=model or None)
+        first = next(
+            iter(decide(q, self.allow, self.max_age, self.store, self.default, self.cloud_first).candidates), ""
+        )
+        entry = next((m for m in self.allow if m.id == first and m.local), None)
+        if entry:
+            threading.Thread(target=self.ollama.load, args=(entry,), daemon=True).start()
 
     async def answer(
         self, req: Request, use_cache: bool = True, source: str = "ask", say: Callable[[str], None] = lambda _: None

@@ -17,7 +17,7 @@ from urllib.parse import parse_qs
 import typer
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
@@ -494,6 +494,18 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
         except ValidationError as e:
             raise HTTPException(422, "; ".join(x["msg"] for x in e.errors())) from e
         return StreamingResponse(stream(body, hub), media_type="text/event-stream")
+
+    @app.post("/chat/warm")
+    async def warm(request: Request):
+        """A person began to type, so load the model that will answer. No text is sent or kept."""
+        f = await form(request)
+        try:
+            tier = Tier(f.get("tier", ""))
+        except ValueError as e:
+            raise HTTPException(422, "no such tier") from e
+        with opened() as s:
+            s.warm(tier, f.get("model", ""))
+        return Response(status_code=204)
 
     @app.get("/chat/{cid}.md")
     async def markdown(cid: str):

@@ -153,3 +153,21 @@
 - **IMAP with Python's own library.** No new dependency.
 - **The address is kept with the password.** Both are in the Keychain, so the settings file names nobody.
 - **Turning Gmail off also turns mail off.** A yes to Gmail was not a yes to the Mail app.
+
+# Version 1.7 decisions, 2026-12-28
+Measured on an 8 GB Apple silicon Mac with short questions, one to three runs each, so these are rough. Time to the first word:
+
+| Case | Seconds |
+|---|---|
+| Groq | 0.41 to 0.53 |
+| `qwen3.5:4b` already loaded | 0.4 to 0.9 |
+| `qwen3.5:4b` not loaded | 4.3 and 6.8 |
+| `qwen3.5:4b` not loaded, sent 3 s after the first letter | 2.1 |
+| `qwen3.5:2b` not loaded | 3.7 |
+
+Hearth's own part was 13 to 38 ms to start, 23 ms for the Keychain and 0.1 ms to choose a model.
+- **Load the model early instead of choosing a smaller one.** Loading was most of the wait. A smaller model that happens to
+  be loaded would be quicker too, but the answer would be worse without anyone asking for that.
+- **Loading starts with the first letter,** not when the page opens, since the model fills much of 8 GB of memory.
+- **No shared connections to Groq.** Reusing one made no difference that could be measured.
+- **Still no asking two models at once.** It would use up the free limit twice as fast and send text to more places.

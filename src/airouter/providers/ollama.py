@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 from collections.abc import AsyncIterator
 from urllib.parse import urlparse
 
@@ -51,6 +52,16 @@ class OllamaProvider:
             raise ProviderError("Ollama is not running, open the Ollama app") from e
         except httpx.HTTPError as e:
             raise ProviderError(f"ollama: {e.__class__.__name__}") from e
+
+    def load(self, entry: ModelEntry) -> None:
+        """Put a model in memory without asking it anything, since that takes most of the wait for a first word.
+
+        The window is the same as in a question. With another one Ollama would load the model again."""
+        body: dict = {"model": entry.name, "messages": [], "stream": False, "keep_alive": "10m"}
+        if entry.max_context:
+            body["options"] = {"num_ctx": entry.max_context}
+        with contextlib.suppress(httpx.HTTPError):  # the question itself will say what is wrong
+            httpx.post(f"{self.base_url}/api/chat", json=body, timeout=httpx.Timeout(60, connect=3), trust_env=False)
 
     async def installed(self) -> set[str]:
         try:

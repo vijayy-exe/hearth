@@ -163,9 +163,11 @@ async def test_dashboard_in_a_real_browser(isolated, monkeypatch, tmp_path):
             await c.until("document.querySelector('#prompt')?.value === 'why is the sky blue'")
             await c.shot("chat-empty")
             await c.js(
-                "document.querySelector('#prompt').value='hello there'; document.querySelector('#ask').requestSubmit()"
+                "const p=document.querySelector('#prompt'); p.value='hello there'; p.dispatchEvent(new Event('input'));"
+                "p.dispatchEvent(new Event('input')); document.querySelector('#ask').requestSubmit()"
             )
             await c.until("document.querySelector('.reply .tools')")
+            assert sum(u.endswith("/chat/warm") for u in c.requests) == 1  # once, not for each letter
             assert await c.js("document.querySelector('.reply .body strong').textContent") == "bold"
             assert not await c.js("document.querySelector('.reply img')") and "pwned" not in await c.js(
                 "document.title"

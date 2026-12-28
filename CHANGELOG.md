@@ -2,6 +2,15 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.7.0, 2026-12-28
+
+Changed
+- The local model loads when you begin to type, or when `ask chat` opens, so it is ready when you send. On an 8 GB Mac the
+  first word came after 0.4 to 0.6 s then, instead of 4.3 to 6.8 s. Only the tier and model are sent for this, never your text. Turn it off with
+  `warm = false` in policy.toml
+- A free cloud model that has not begun after 10 seconds is left for the next one, and rests for a minute. It was 60 seconds
+- A network that does not answer costs 3 seconds once, and not for each question
+
 ## 1.6.0, 2026-12-28
 
 Added

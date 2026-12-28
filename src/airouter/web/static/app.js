@@ -150,7 +150,16 @@ if (chat) {
     tier.disabled = chat.locked;
   };
   showTier();
-  tier.onchange = $("#model").onchange = showTier;
+  // Loading a model on this Mac takes seconds, so it starts with the first letter. Only the tier and model are sent.
+  let warmed = "", warmedAt = 0;
+  const warm = () => {
+    const f = new URLSearchParams({ tier: tier.value, model: $("#model").value }), what = f.toString();
+    if (!prompt.value || (what === warmed && Date.now() - warmedAt < 300000)) return;
+    warmed = what; warmedAt = Date.now();
+    post("/chat/warm", what).catch(() => {});
+  };
+  prompt.addEventListener("input", warm);
+  tier.onchange = $("#model").onchange = () => { showTier(); warm(); };
   $("#project")?.addEventListener("change", (e) => {
     const t = e.target.selectedOptions[0].dataset.tier;
     if (t && !chat.locked) { tier.value = t; showTier(); }

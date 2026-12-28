@@ -31,6 +31,7 @@ import airouter.providers.gemini as gem
 import airouter.providers.openai_compat as oai
 from airouter import cli, cli_data, daemon, jobs, secrets, session
 from airouter.assistant import connect
+from airouter.providers.ollama import OllamaProvider
 
 
 @pytest.fixture(autouse=True)
@@ -53,6 +54,7 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(
         connect, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a test reached real mail"))
     )
+    monkeypatch.setattr(OllamaProvider, "load", lambda self, m: None)  # no test fills the memory of this Mac
     monkeypatch.setattr(jobs, "spawn_worker", lambda: None)
     monkeypatch.setattr(daemon, "dashboard_port", lambda policy: 0)
     return chain

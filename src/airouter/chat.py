@@ -65,6 +65,7 @@ def chat(project: str = typer.Option(None, "--project")):
                 typer.echo("No allowlisted local model is installed. Run: ask doctor")
         except (ProviderError, OSError) as e:
             typer.echo(f"{e}\n")
+        s.warm(tier)
         while True:
             try:
                 line = input(f"{tier.value} > ").strip()
@@ -85,6 +86,7 @@ def chat(project: str = typer.Option(None, "--project")):
                 cid = uuid.uuid4().hex
                 tier = Tier(cmd[1:]) if cmd != "/new" else tier
                 typer.echo(f"New {tier.value} conversation.")
+                s.warm(tier, model or "")
                 continue
             if cmd == "/file":
                 try:
@@ -102,6 +104,7 @@ def chat(project: str = typer.Option(None, "--project")):
             if cmd == "/model":
                 model = arg or None
                 typer.echo(f"Model: {model or 'automatic'}")
+                s.warm(tier, model or "")
                 continue
             if cmd == "/think":
                 think = not think

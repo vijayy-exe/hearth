@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import AsyncIterator
 
@@ -9,6 +10,7 @@ from ..secrets import get_secret
 from ..types import XAI, ModelEntry, Request, Usage
 from .base import STOPPED, ProviderError, day_left, messages, number, parse, refused
 
+FIRST = 10  # seconds a free model has to begin, thinking counts. After that the next model is asked
 PAID_WAIT = httpx.Timeout(300, connect=5)  # a model can think for minutes, and a lost answer still costs money
 
 
@@ -22,7 +24,7 @@ class OpenAICompatProvider:
     """Groq, Cloudflare, OpenRouter and anything else speaking the OpenAI chat format."""
 
     def __init__(self, client: httpx.AsyncClient | None = None):
-        self.client = client or httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5))
+        self.client = client or httpx.AsyncClient(timeout=httpx.Timeout(60, connect=3))
 
     async def stream(self, entry: ModelEntry, req: Request) -> AsyncIterator[str | Usage]:
         key = _need(entry.key_name)
@@ -47,13 +49,16 @@ class OpenAICompatProvider:
             if entry.effort and not req.has_untrusted:
                 body["reasoning_effort"] = "high" if req.think else entry.effort
         try:
-            async with self.client.stream(
-                "POST",
-                f"{base}/chat/completions",
-                json=body,
-                headers={"Authorization": f"Bearer {key}"},
-                timeout=PAID_WAIT if entry.paid else httpx.USE_CLIENT_DEFAULT,
-            ) as r:
+            async with (
+                asyncio.timeout(None if entry.paid else FIRST) as clock,
+                self.client.stream(
+                    "POST",
+                    f"{base}/chat/completions",
+                    json=body,
+                    headers={"Authorization": f"Bearer {key}"},
+                    timeout=PAID_WAIT if entry.paid else httpx.USE_CLIENT_DEFAULT,
+                ) as r,
+            ):
                 left = number(r.headers.get("x-ratelimit-remaining-requests"))
                 remaining = int(left) if left is not None else None
                 if r.status_code == 429:
@@ -74,6 +79,7 @@ class OpenAICompatProvider:
                     if data == "[DONE]":
                         finished = True
                         break
+                    clock.reschedule(None)
                     d = parse(data)
                     if u := d.get("usage"):
                         usage.tokens_in = u.get("prompt_tokens", 0)
@@ -91,6 +97,9 @@ class OpenAICompatProvider:
                 if not finished:
                     raise ProviderError("stream ended early")
                 yield usage
+        except TimeoutError as e:
+            raise ProviderError("took too long to begin", cooldown=60) from e
         except httpx.HTTPError as e:
             sent = not isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout))
-            raise ProviderError(f"network: {e.__class__.__name__}", charged=sent) from e
+            wait = 20 if isinstance(e, httpx.ConnectTimeout) else 0  # seconds lost, so not again for each question
+            raise ProviderError(f"network: {e.__class__.__name__}", cooldown=wait, charged=sent) from e
