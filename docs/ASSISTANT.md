@@ -60,7 +60,7 @@ not try again until you ask it to, since many wrong tries can lock an account.
 Gmail reading was tested against a made up server that refuses every command that does not read, with dropped connections,
 wrong passwords and hostile mails. On 2026-12-29 a real account was connected. The first read took 17 seconds for 300
 mails, and the list was there after 3.6. The next read took 3.0. That inbox had more than 300 mails in the 14 days, and versions before
-1.7.1 left out all but the newest 300. The link to open a mail in Gmail is not tested with a real account yet.
+1.7.1 left out all but the newest 300. The link to open a mail in Gmail opened the right one there.
 
 The rules, the page and the helper's code were tested with made up data. The helper app was built, signed and started on
 macOS 26.7 without permission, and answered that it had none. The first real
