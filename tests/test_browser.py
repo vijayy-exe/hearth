@@ -162,6 +162,16 @@ async def test_dashboard_in_a_real_browser(isolated, monkeypatch, tmp_path):
             await c.js("document.querySelector('#palette-list li').click()")
             await c.until("document.querySelector('#prompt')?.value === 'why is the sky blue'")
             await c.shot("chat-empty")
+            shot = base64.b64encode((Path(__file__).parent / "files/shot.png").read_bytes()).decode()
+            await c.js(  # a screenshot from the clipboard
+                f"const b=Uint8Array.from(atob('{shot}'), (x) => x.charCodeAt(0)), d=new DataTransfer();"
+                "d.items.add(new File([b], 'image.png', {type: 'image/png'}));"
+                "document.querySelector('#prompt').dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true}))"
+            )
+            await c.until("document.querySelector('#files button')")
+            assert "from image.png" in await c.js("document.querySelector('#flash').textContent")
+            await c.shot("chat-attached")
+            await c.js("document.querySelector('#files button').click()")
             await c.js(
                 "const p=document.querySelector('#prompt'); p.value='hello there'; p.dispatchEvent(new Event('input'));"
                 "p.dispatchEvent(new Event('input')); document.querySelector('#ask').requestSubmit()"

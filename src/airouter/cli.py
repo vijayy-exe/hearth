@@ -16,7 +16,7 @@ from .config import find_config_dir
 from .fileguard import FileRefused, read_text
 from .policy.engine import check
 from .providers.base import ProviderError
-from .rag import Index, as_context
+from .rag import Index, as_context, place
 from .router.router import decide
 from .secrets import set_secret
 from .session import CONTROL, Session, app, clean, data_dir, fail, tier_of
@@ -233,14 +233,19 @@ def worker():
 
 
 @app.command()
-def index(folder: Path = typer.Argument(Path("."))):
-    """Index the text files in a folder for `ask docs`. Stays on this Mac."""
+def index(
+    folder: Path = typer.Argument(Path(".")),
+    pictures: bool = typer.Option(False, "--pictures", help="Read the text in pictures too, about a second each"),
+):
+    """Index the text files and PDFs in a folder, for `ask find` and `ask docs`. Stays on this Mac."""
     s = Session()
     if not folder.is_dir():
         raise fail(f"{folder} is not a folder", 2)
     idx = Index(s.store)
-    n = idx.update(folder, s.files.get("blocked"))
-    typer.echo(" ".join(f"{k}={v}" for k, v in n.items()))
+    n = idx.update(folder, s.files.get("blocked"), pictures)
+    typer.echo(" ".join(f"{k}={v}" for k, v in n.items() if k != "pictures"))
+    if left := n["pictures"]:
+        typer.echo(f"pictures left out: {left}. To read the text in them too, add --pictures")
     if not s.embed_model:
         return
 
@@ -270,10 +275,10 @@ def docs(
             raise fail("nothing found. Index the folder first with: ask index")
         if search_only:
             for path, line, text in hits:
-                typer.echo(clean(f"{path}:{line}  {' '.join(text.split())[:100]}"))
+                typer.echo(clean(f"{place(path, line)}  {' '.join(text.split())[:100]}"))
             return
         await s.show(Request(prompt=question, context=as_context(hits), tier=Tier.private, task="chat", cite=True))
-        typer.echo("\nsources: " + clean(", ".join(dict.fromkeys(f"{p}:{n}" for p, n, _ in hits))))
+        typer.echo("\nsources: " + clean(", ".join(dict.fromkeys(place(p, n) for p, n, _ in hits))))
 
     try:
         asyncio.run(go())
@@ -302,12 +307,12 @@ def find(
             asyncio.run(s.show(req))
         except ProviderError as e:
             raise fail(str(e)) from e
-        typer.echo("\nsources: " + clean("; ".join(dict.fromkeys(f"{name}:{n}" if n else name for name, n, _ in hits))))
+        typer.echo("\nsources: " + clean("; ".join(dict.fromkeys(place(p, n) for p, n, _ in hits))))
         return
     found = recall.find(s, question, where, n)
     for h in found:
         day = time.strftime("%Y-%m-%d", time.localtime(h.ts)) if h.ts else ""
-        title = " ".join(h.title.split())[:90] + (f":{h.line}" if h.kind == "file" else "")
+        title = " ".join("".join(t for t, _ in h.head).split())[:120]
         typer.echo(clean("  ".join(x for x in (f"{h.kind:8}", day, title, h.where) if x)))
         if h.text and h.kind != "note":
             typer.echo(clean("          " + "".join(t for t, _ in h.parts)))

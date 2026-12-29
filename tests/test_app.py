@@ -129,7 +129,7 @@ def test_index_updates_searches_and_skips_secrets(tmp_path):
     (tmp_path / "id_rsa").write_text("boiler key")
     idx = rag.Index(Store())
     assert idx.update(tmp_path)["indexed"] == 2
-    assert idx.update(tmp_path) == {"indexed": 0, "unchanged": 2, "skipped": 1, "removed": 0}
+    assert idx.update(tmp_path) == {"indexed": 0, "unchanged": 2, "skipped": 1, "removed": 0, "pictures": 0}
     hits = idx.search(tmp_path, 'where is the "boiler" serial?')
     assert [h[:2] for h in hits] == [("a.md", 1)]
     (tmp_path / "a.md").unlink()

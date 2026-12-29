@@ -200,3 +200,14 @@ Hearth's own part was 13 to 38 ms to start, 23 ms for the Keychain and 0.1 ms to
 - **New words to ask for sources.** With "cite the [file:line]" the model said that a mail did not hold the answer, though it did.
   The new wording was right on that mail and on a file. Two questions, one run each.
 - **Recall is never used by itself.** A plain question does not search your things unless you choose a source.
+
+# Version 1.10 decisions, 2026-12-30
+- **macOS reads PDFs and pictures.** PDFKit and Vision are on every supported Mac, so there is no new package and no download. A
+  vision model was not used: local models are slow on 8 GB, and a model can make text up.
+- **The file is opened in a sandbox,** since a PDF can come from anyone and PDF readers have had many holes. The process has no
+  network, cannot write, cannot start programs and cannot read the home folder, other disks or temporary files. Tests try each.
+- **Measured on this 8 GB Mac,** on small made up files: a PDF with two pages of text 0.1 s, a screenshot 0.5 s, a scan with 40 pages 5.9 s.
+- **What was read right:** white on black, HEIC, a photo on its side, German, French, Spanish and Chinese. Not read: Hindi and Tamil.
+- **Limits:** 25 MB, 500 pages, and a minute for scanned pages. The text itself says how many pages were not read.
+- **An index leaves pictures out unless asked,** since each takes about half a second and most photos hold no text.
+- **The page gets the text back before you send.** You see that it was read, and nothing is kept until you ask.

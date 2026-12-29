@@ -189,6 +189,16 @@ if (chat) {
   };
   const attach = async (list) => {
     for (const f of list) {
+      if (/\.(pdf|png|jpe?g|hei[cf]|tiff?|webp|bmp|gif)$/i.test(f.name)) {
+        if (f.size > 25_000_000) { flash(`${f.name} is larger than 25 MB`); continue; }
+        flash(`Reading ${f.name} on this Mac…`);
+        const r = await fetch("/chat/read", { method: "POST", headers: { "X-CSRF-Token": csrf, "X-File-Name": encodeURIComponent(f.name) }, body: f }).catch(() => null);
+        if (!r?.ok) { flash(r ? (await r.json().catch(() => ({}))).detail || "It could not be read." : "Hearth is not running."); continue; }
+        const got = await r.json();
+        flash(got.text.trim() ? `Read ${got.text.length.toLocaleString()} characters from ${got.name}` : `No text was found in ${got.name}`);
+        if (got.text.trim()) chat.files.push(got);
+        continue;
+      }
       if (f.size > 1_000_000) { flash(`${f.name} is larger than 1 MB`); continue; }
       const text = await f.text();
       if (text.includes("\0")) { flash(`${f.name} is not a text file`); continue; }
@@ -197,6 +207,10 @@ if (chat) {
     showFiles();
   };
   $("#attach").onchange = (e) => { attach(e.target.files); e.target.value = ""; };
+  form.onpaste = (e) => {  // a screenshot from the clipboard
+    if (!e.clipboardData.files.length || e.clipboardData.getData("text/plain")) return;  // text wins
+    e.preventDefault(); attach(e.clipboardData.files);
+  };
   form.ondragover = (e) => e.preventDefault();
   form.ondrop = (e) => { e.preventDefault(); attach(e.dataTransfer.files); };
 

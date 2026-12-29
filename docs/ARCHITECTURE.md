@@ -70,6 +70,11 @@ and Apple Reminders in `desk.db`, and file passages in the index of `ask index`.
 SQLite triggers keep them in step, so no code can forget to. An index holds words and positions, not the text. For each
 word of a question it asks every place which rows have it. A rare word is worth more, counted over all places together.
 
+## PDFs and pictures
+`reader.py` starts `reader.js` in a sandbox, with `osascript`, PDFKit and Vision, which are all part of macOS. The bytes go in
+on standard input and JSON with text comes out. A PDF page with fewer than 20 characters is read as a picture. Every way
+in goes through `fileguard.py`, or through `/chat/read` on the dashboard, so the blocked paths hold for these files too.
+
 ## Speed rules
 `start.py` answers what `instant.py` can before the rest of Hearth is loaded. Local models read less of a long chat, see
 `talk.recent`. The next steps are in `ROADMAP_V2.md`.

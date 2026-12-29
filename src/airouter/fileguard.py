@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from . import reader
+
 # Always blocked, whatever policy.toml says.
 BLOCKED = [
     ".ssh",
@@ -60,7 +62,9 @@ def check_path(path: Path, root: Path, blocked: list[str] | None = None) -> Path
     return real
 
 
-def read_text(path: Path, root: Path, blocked: list[str] | None = None, max_bytes: int = MAX_BYTES) -> str:
+def read_bytes(path: Path, root: Path, blocked: list[str] | None = None, max_bytes: int = MAX_BYTES) -> bytes:
+    if reader.reads(path.name):
+        max_bytes = reader.MAX_BYTES
     real = check_path(path, root, blocked)
     if not real.is_file():
         raise FileRefused(f"{path} is not a file")
@@ -68,6 +72,20 @@ def read_text(path: Path, root: Path, blocked: list[str] | None = None, max_byte
         data = f.read(max_bytes + 1)
     if len(data) > max_bytes:
         raise FileRefused(f"{path} is larger than {max_bytes} bytes")
+    return data
+
+
+def as_text(data: bytes, path: Path) -> str:
+    """The text of a file that was read. PDFs and pictures come with a form feed between pages."""
+    if reader.reads(path.name):
+        try:
+            return reader.read(data, path.name)
+        except reader.Unreadable as e:
+            raise FileRefused(f"{path} cannot be read, {e}") from e
     if b"\0" in data:
         raise FileRefused(f"{path} is not a text file")
     return data.decode("utf-8", errors="replace")
+
+
+def read_text(path: Path, root: Path, blocked: list[str] | None = None, max_bytes: int = MAX_BYTES) -> str:
+    return as_text(read_bytes(path, root, blocked, max_bytes), path)

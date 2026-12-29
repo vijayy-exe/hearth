@@ -8,7 +8,8 @@ from array import array
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from .fileguard import FileRefused, read_text
+from . import reader
+from .fileguard import FileRefused, as_text, read_bytes
 from .providers.base import ProviderError
 from .store.db import Store
 from .types import Request, Tier
@@ -104,35 +105,50 @@ class Index:
         self.db.executemany("DELETE FROM chunks WHERE rowid=?", [(i,) for i in ids])
         self.db.execute("DELETE FROM files WHERE root=? AND path=?", (root, path))
 
-    def update(self, folder: Path, blocked: list[str] | None = None) -> dict[str, int]:
-        """Bring the index in step with the folder. Unchanged files are skipped, missing ones dropped."""
+    def update(self, folder: Path, blocked: list[str] | None = None, pictures: bool = False) -> dict[str, int]:
+        """Bring the index in step with the folder. Unchanged files are skipped, missing ones dropped.
+
+        A picture takes about a second, so new ones are only counted unless a person asks for them."""
         real = folder.resolve()
         root = str(real)
         known = dict(self.db.execute("SELECT path,hash FROM files WHERE root=?", (root,)))
         seen: set[str] = set()
-        n = {"indexed": 0, "unchanged": 0, "skipped": 0, "removed": 0}
+        n = {"indexed": 0, "unchanged": 0, "skipped": 0, "removed": 0, "pictures": 0}
         for p in walk(real):
             if len(seen) >= MAX_FILES:
                 n["skipped"] += 1
                 continue
             rel = str(p.relative_to(real))
             try:
-                text = read_text(p, real, blocked)
+                if reader.is_picture(p.name) and not pictures and rel not in known:
+                    n["pictures"] += 1
+                    continue
+                data = read_bytes(p, real, blocked)
+                h = hashlib.sha256(data).hexdigest()
+                if known.get(rel) == h:
+                    seen.add(rel)
+                    n["unchanged"] += 1
+                    continue
+                text = as_text(data, p)
             except (FileRefused, OSError):
                 n["skipped"] += 1
                 continue
             seen.add(rel)
-            h = hashlib.sha256(text.encode()).hexdigest()
-            if known.get(rel) == h:
-                n["unchanged"] += 1
-                continue
             self._drop(root, rel)
+            slow = reader.reads(p.name)
+            parts = (
+                [(i, t) for i, page in enumerate(text.split(reader.BREAK), 1) for _, t in chunk(page)]
+                if slow
+                else chunk(text)
+            )
             self.db.executemany(
                 "INSERT INTO chunks(text,path,root,line) VALUES(?,?,?,?)",
-                [(t, rel, root, line) for line, t in chunk(text)],
+                [(t, rel, root, line) for line, t in parts],
             )
             self.db.execute("INSERT INTO files VALUES(?,?,?)", (root, rel, h))
             n["indexed"] += 1
+            if slow:
+                self.db.commit()  # keeps what is done, and lets other processes write meanwhile
         for gone in set(known) - seen:
             self._drop(root, gone)
             n["removed"] += 1
@@ -200,5 +216,12 @@ async def rerank(
     return [hits[i] for i in [*first, *(i for i in range(len(hits)) if i not in first)]]
 
 
+def place(path: str, line: int) -> str:
+    """Where a passage is, as a person would say it. Line is a page in a PDF, and 0 for things that are not files."""
+    if not line or reader.is_picture(path):
+        return path
+    return f"{path}, page {line}" if reader.reads(path) else f"{path}:{line}"
+
+
 def as_context(hits: list[tuple[str, int, str]]) -> str:
-    return "\n\n".join(f"[{path}:{line}]\n{text}" if line else f"[{path}]\n{text}" for path, line, text in hits)
+    return "\n\n".join(f"[{place(path, line)}]\n{text}" for path, line, text in hits)

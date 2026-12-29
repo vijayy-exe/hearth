@@ -11,6 +11,7 @@
   train on them without permission. Google says it does not use paid text to improve its products, but may use text sent
   with a key from a free project.
 - Mail, calendar and reminders: nothing. A draft you open and send goes out from your own mail app.
+- PDFs and pictures: nothing. macOS reads them here. Their text then follows the tier of your question.
 - `ask delegate`: your repository goes to the vendor of that tool. It is off, and asks each time.
 - `ollama pull`: Ollama downloads a model. Your text is not part of that.
 - Hearth has no telemetry, no account and no update check.

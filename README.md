@@ -37,6 +37,7 @@ answers with models that run on the Mac, and shows its reasons.</p>
 |---|---|
 | 🏠 **Private by default** | Private questions are answered on this Mac only, also when a model fails. |
 | ⚡ **Instant when it can be** | Sums, units, dates and time zones are worked out exactly, without a model. |
+| 📄 **Reads what you have** | PDFs, scans and screenshots, read on this Mac. Paste a screenshot into Chat and ask. |
 | 🔎 **Finds anything** | One search over your chats, mail, calendar, reminders, notes and files, while you type. |
 | ☀️ **Plans your day** | Finds mail that needs you, promises, deadlines and clashes. It reads Mail and Calendar and cannot send or change anything. |
 | 🪙 **Free unless you decide** | Only models on a reviewed list can be called. Claude, OpenAI, Gemini and Grok work with your own key, by name only, up to a monthly limit you set. |
@@ -120,6 +121,7 @@ from this Mac only. Press `⌘K` to find a page, ask or add a reminder, and `?` 
 ask "what is a hash table"          # private, answered on this Mac
 ask "what is 18% of 2400"           # sums, units, dates: at once, without a model
 ask "what does this say" -f notes.md
+ask "what do I owe, and by when" -f bill.pdf   # PDFs, scans and pictures too
 cat err.log | ask "what failed?"
 ask "what is a hash table" --why        # routing decision only, calls nothing
 ask --bg "long question"            # queue it, then: ask jobs
@@ -251,6 +253,7 @@ tested with a fake server and never with a paid account.
   them. One without either can be missed, so take secrets out yourself.
 - In a long private chat the model gets the last turn and the parts that match your question, not everything. The page keeps
   it all.
+- Text in pictures is read by macOS. In a test it did not read Hindi or Tamil. Tables and columns can lose their order.
 - It is for one person. See [what several users would need](docs/MULTI_USER.md).
 - Delegation to Claude Code and Antigravity is off and has never been run against the real tools. See it with
   `ask delegate "task" --dry-run`.

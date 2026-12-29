@@ -12,7 +12,7 @@ import uuid
 from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, unquote
 
 import typer
 import uvicorn
@@ -23,7 +23,7 @@ from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import checks, feedback, jobs, projects, recall, secrets, talk
+from .. import checks, feedback, jobs, projects, reader, recall, secrets, talk
 from ..assistant import desk, reminders, sample, think, write
 from ..cli_assistant import WHAT, switch
 from ..cli_paid import before
@@ -39,7 +39,7 @@ from ..config import (
 )
 from ..fileguard import BLOCKED, MAX_BYTES, _is_blocked
 from ..providers.base import ProviderError
-from ..rag import Index, as_context
+from ..rag import Index, as_context, place
 from ..session import Session, visible
 from ..store import crypto
 from ..store.upkeep import DEFAULTS
@@ -129,6 +129,7 @@ def templates() -> Environment:
         "pretty": lambda x: json.dumps(x, indent=1, ensure_ascii=False),
         "markdown": lambda t: Markup(render.answer_html(t)),
         "short": short,
+        "place": place,
         "clock": lambda ts: time.strftime("%H:%M", time.localtime(ts)),
         "dayname": dayname,
         "message": write.message_link,
@@ -223,7 +224,7 @@ async def stream(body: Send, hub: Daemon):
                     "cite": True,
                 }
             )
-            sources += dict.fromkeys(f"{path}:{line}" if line else path for path, line, _ in hits)
+            sources += dict.fromkeys(place(path, line) for path, line, _ in hits)
         yield sse("start", {"sources": sources})
         before = s.store.db.execute("SELECT coalesce(max(id),0) FROM answers").fetchone()[0]
         says: list[str] = []
@@ -503,6 +504,21 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
         with opened() as s:
             s.warm(tier, f.get("model", ""))
         return Response(status_code=204)
+
+    @app.post("/chat/read")
+    async def read_file(request: Request):
+        """The text of a PDF or picture, for the person to send with a question. Nothing is kept."""
+        name = unquote(request.headers.get("x-file-name", "")).replace("\0", "").split("/")[-1][:200]
+        with opened() as s:
+            if rule := _is_blocked(Path(name), [*BLOCKED, *s.files.get("blocked", [])]):
+                raise HTTPException(422, f"{name} matches blocked path {rule}")
+        if not reader.reads(name):
+            raise HTTPException(422, f"{name} is not a PDF or a picture")
+        try:
+            text = await asyncio.to_thread(reader.read, await request.body(), name)
+        except reader.Unreadable as e:
+            raise HTTPException(422, f"{name} cannot be read, {e}") from e
+        return {"name": name, "text": reader.whole(text)[:MAX_BYTES]}
 
     @app.get("/chat/{cid}.md")
     async def markdown(cid: str):

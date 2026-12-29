@@ -9,6 +9,8 @@ import time
 from collections import deque
 from http.cookies import CookieError, SimpleCookie
 
+from .. import reader
+
 COOKIE = "hearth_session"
 MAX_BODY = 4_000_000
 HEADERS = [
@@ -101,7 +103,7 @@ class Guard:
                 return 403, "missing or wrong CSRF token, reload the page"
             if not h.get("content-length", "").isdigit():
                 return 411, "length required"
-            if int(h["content-length"]) > MAX_BODY:
+            if int(h["content-length"]) > (reader.MAX_BYTES if path == "/chat/read" else MAX_BODY):
                 return 413, "too large"
             if path.startswith("/approvals/") and not self.auth.approvals.ok():
                 return 429, "too many approvals in a minute, wait a little"

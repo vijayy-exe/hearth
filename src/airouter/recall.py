@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from .assistant import desk, when
 from .assistant.model import Event, Mail, Todo
 from .assistant.write import message_link
-from .rag import STOP, Index
+from .rag import STOP, Index, place
 from .store.words import ROOM, rows
 
 if TYPE_CHECKING:
@@ -64,7 +64,7 @@ class Hit:
 
     @property
     def head(self) -> list[tuple[str, bool]]:
-        return mark(self.title, self.words)
+        return mark(place(self.title, self.line) if self.kind == "file" else self.title, self.words)
 
     @property
     def label(self) -> str:

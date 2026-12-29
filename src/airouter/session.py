@@ -12,7 +12,7 @@ from pathlib import Path
 
 import typer
 
-from . import instant
+from . import instant, reader
 from .config import data_dir, db_path, find_config_dir, load_allowlist, load_policy, load_providers, mark_reviewed
 from .fileguard import read_text
 from .longread import take_notes
@@ -111,7 +111,7 @@ class Session:
         """Read one text file from any of the allowed folders."""
         root = next((r for r in roots if _inside(path, r)), roots[0])
         text = read_text(path, root, self.files.get("blocked"), int(self.files.get("max_bytes", 1_000_000)))
-        return f"# {path.name}\n{text}"
+        return f"# {path.name}\n{reader.whole(text)}"
 
     def stream(
         self, req: Request, use_cache: bool = True, source: str = "", enforce_floor: bool = True

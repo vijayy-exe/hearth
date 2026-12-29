@@ -23,6 +23,8 @@ rest in private. One person maintains Hearth, so there is no promised answer tim
 | Files: root, symlinks, blocked paths, size | fileguard.py | test_blocked_paths, test_symlinks_and_parents_cannot_escape, test_size_cap_and_binary |
 | Approval fits one exact action, once | tools/approvals.py | test_approval_is_exact_single_use_and_audited |
 | Sandbox: network, writes, secrets, limits | tools/sandbox.py | test_sandbox_* |
+| A PDF or picture cannot read other files, write, start programs or reach the network | reader.py | test_reader.py |
+| Mail is in no file that is backed up, and a deleted text leaves the word index | store/words.py | test_recall.py |
 | Patches cannot touch blocked paths | `apply_patch` | test_patch_paths_are_guarded |
 | Delegate gates and separate worktree | tools/delegate.py | test_delegate_* |
 | Secrets scrubbed from subprocess env | secrets.py | test_scrubbed_env_removes_secrets |

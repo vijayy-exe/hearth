@@ -2,6 +2,18 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.10.0, 2026-12-30
+
+Added
+- PDFs, scans, photos and screenshots: attach, drop or paste them in Chat, give them with `-f`, or index a folder. macOS
+  reads the text on this Mac, and nothing is downloaded or sent for it. A source is named by its page: "bill.pdf, page 2"
+- `ask index FOLDER --pictures` also reads the text in pictures. Without it they are only counted
+- Each such file is opened by a process of its own, with no network and no way to read, write or start anything else
+
+Known limits
+- In a test, Hindi and Tamil in a picture were not read. In a PDF with real text they should be, which was not tested
+- A PDF with a password is refused, with a word on what to do
+
 ## 1.9.0, 2026-12-30
 
 Added
