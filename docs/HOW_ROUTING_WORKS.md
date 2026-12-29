@@ -3,6 +3,12 @@
 You ask a question. Hearth picks one model for it. Rules come first, scores second. `ask why` shows both for the last
 answer, and `ask "question" --why` shows them without asking.
 
+## 0. Some questions need no model
+Sums, percentages, units, dates and times in other cities are worked out by code, at once and on this Mac: "18% of 2400",
+"5 miles in km", "days until 14 January", "time in Tokyo". Only a whole question that can mean one thing counts. "24/7",
+"3/4/2027" and "2x + 3" go to a model. So does a question with a file, or one where you chose a model or "Think first".
+Turn this off with `instant = false` in `policy.toml`.
+
 ## 1. The tier says where your text may go
 | Tier | Who may answer |
 |---|---|
@@ -31,6 +37,12 @@ possible price fits in what is left of your monthly limit. If it fails, nothing 
 | project | +3 for a model the project prefers |
 
 For public questions, cloud models go before local ones. Change that in Settings, or with `public_order`.
+
+## What a local model reads in a long chat
+A model on this Mac reads the earlier turns again for each question. So it gets the last turn, turns with an attached file,
+then earlier turns that share words with the question, then the newest others, up to about 4,000 characters. The saved
+conversation stays whole. Cloud models get up to 12,000 characters. If a local model has forgotten something, name it in
+your question.
 
 ## 4. If a model fails
 Hearth tries at most two others in the same tier, and only if no text has arrived yet. After that it stops and says so,

@@ -14,6 +14,7 @@ Run `ask doctor` first. It names each problem and the command that fixes it. Thi
 | **audit log** | An entry was changed or removed. Compare with a backup before you trust it |
 | **encryption** | A note, not a problem. `ask encrypt` turns it on |
 | **backups** | None in three days. `ask backup now`, and check that the disk is not full |
+| **memory** | A note. When much of the memory is on disk, answers on this Mac can take a minute. Close large apps, browser tabs or a virtual machine such as Docker or Colima |
 | **daemon** | A note. Without it answers come from the terminal process. `ask daemon logs` shows why it stopped |
 | **assistant** | An app was not read, often since macOS has not allowed it. See the next section |
 | **background jobs** | A note. Local jobs wait below 25 percent battery or when the Mac is hot |

@@ -1,6 +1,6 @@
 [project]
 name = "hearth"
-version = "1.7.1"
+version = "1.8.0"
 description = "Hearth: a private AI assistant for one Mac, with local models, a terminal command and a dashboard"
 readme = "README.md"
 license = "MIT"
@@ -19,8 +19,8 @@ dependencies = [
 ]
 
 [project.scripts]
-ask = "airouter.cli:main"
-hearth = "airouter.cli:main"
+ask = "airouter.start:main"
+hearth = "airouter.start:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff", "mypy"]

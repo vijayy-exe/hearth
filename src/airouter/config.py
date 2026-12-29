@@ -8,8 +8,10 @@ import tomllib
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from .types import ModelEntry
+if TYPE_CHECKING:
+    from .types import ModelEntry
 
 _CHECKOUT = Path(__file__).resolve().parents[2]
 CHECKOUT = (_CHECKOUT / "config" / "allowlist.toml").exists()  # False once installed as a tool
@@ -60,6 +62,8 @@ def load_toml(path: Path) -> dict:
 
 
 def load_allowlist(d: Path | None = None) -> tuple[list[ModelEntry], int]:
+    from .types import ModelEntry  # only here, so that the quick way in stays light
+
     d = d or find_config_dir()
     data = load_toml(d / "allowlist.toml")
     policy = d / "policy.toml"

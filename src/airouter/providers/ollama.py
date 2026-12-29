@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from ..talk import recent
 from ..types import ModelEntry, Request, Usage
 from .base import STOPPED, ProviderError, messages, parse
 
@@ -21,7 +22,8 @@ class OllamaProvider:
         self.client = client or httpx.AsyncClient(timeout=httpx.Timeout(300, connect=3), trust_env=False)
 
     async def stream(self, entry: ModelEntry, req: Request) -> AsyncIterator[str | Usage]:
-        body: dict = {"model": entry.name, "messages": messages(req), "stream": True, "think": req.think}
+        less = req.model_copy(update={"history": recent(req.history, req.prompt)})
+        body: dict = {"model": entry.name, "messages": messages(less), "stream": True, "think": req.think}
         body["keep_alive"] = "10m"
         body["options"] = {"num_predict": MAX_ANSWER}
         if entry.max_context:

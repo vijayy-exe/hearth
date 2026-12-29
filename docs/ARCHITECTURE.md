@@ -65,6 +65,8 @@ reply drafts, `when.py` reads dates, and `reminders.py` keeps Hearth's own remin
 possible price in the `spend` table in one locked step, then replaces it with the real price from the usage report, or with the bill itself where the vendor sends it, as xAI does.
 
 ## Speed rules
+`start.py` answers what `instant.py` can before the rest of Hearth is loaded. Local models read less of a long chat, see
+`talk.recent`. The next steps are in `ROADMAP_V2.md`.
 Stream everything; pooled async httpx; load the local model that will answer while a person types; parallel context building;
 track latency and failures; no hedging by default (burns quota, doubles privacy exposure); exact cache only;
 max two fallbacks within the same tier; deterministic fast classifier.

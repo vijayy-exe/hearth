@@ -171,3 +171,18 @@ Hearth's own part was 13 to 38 ms to start, 23 ms for the Keychain and 0.1 ms to
 - **Loading starts with the first letter,** not when the page opens, since the model fills much of 8 GB of memory.
 - **No shared connections to Groq.** Reusing one made no difference that could be measured.
 - **Still no asking two models at once.** It would use up the free limit twice as fast and send text to more places.
+
+# Version 1.8 decisions, 2026-12-30
+- **Code answers before a model does,** but only when the whole question matches and can mean one thing. A wrong answer that
+  comes at once is worse than a slow one, so algebra, "24/7", phone numbers and dates like 3/4 go to a model.
+- **It is not a tool for models.** No model calls it, and it changes nothing.
+- **No currencies.** They need a rate from the internet.
+- **These answers are saved in history but never cached,** since the time and date are part of them.
+- **Local models read less of a long chat.** Ollama 0.40.26 read the same text again for each question here, also when nothing
+  had changed, at about 90 to 180 tokens a second. One run each on an 8 GB Mac short of memory, `qwen3.5:4b`, a one word answer
+  after a chat of about 11,500 characters: more than 62 s with all of it, 10.5 s with what is read now.
+- **The cost is that a local model can forget** something said earlier that shares no word with the question. The last turn and
+  attached files are always kept.
+- **Ollama's own cache settings are left alone.** They are not Hearth's, and a cache on disk would hold private text.
+- **Exact answers skip loading the rest of Hearth.** In a terminal they were there after 0.04 s, median of 7 runs. Starting any
+  other command took 0.22 s, as before.

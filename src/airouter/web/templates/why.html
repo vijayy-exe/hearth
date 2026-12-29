@@ -1,5 +1,6 @@
 <div class="head"><h2>Why this model</h2><button type="button" class="plain" data-do="close">Close</button></div>
 <p><strong>{{ a.model }}</strong> answered. Tier {{ d.tier.value }}, task {{ d.task }}.</p>
+{% if d.task == "instant" %}<p>No model was needed. Hearth worked this out itself. To ask a model, choose one in the Model menu and press Again.</p>{% endif %}
 {% if d.factors %}
 <table><caption>Score, highest first</caption>
 {% for id in d.candidates if id in d.factors %}

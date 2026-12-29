@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 
-from .providers.base import user_text
+from .providers.base import DOCUMENT, user_text
 from .store.db import Store
 from .types import Request, Tier
 
 HISTORY_CHARS = 12_000
+LOCAL_CHARS = 4_000  # of earlier turns for a model on this Mac, which reads all of them again for each question
 
 
 class TalkError(Exception):
@@ -69,6 +71,26 @@ def trim(history: list[dict[str, str]]) -> list[dict[str, str]]:
     while history and sum(len(h["content"]) for h in history) > HISTORY_CHARS:
         history = history[2:]
     return history
+
+
+def recent(history: list[dict[str, str]], prompt: str) -> list[dict[str, str]]:
+    """What a local model reads of a long conversation: the newest turn, attached files, then the turns that share words
+    with the question, then the newest of the rest. Nothing is cut inside a turn, and the saved conversation stays whole."""
+    if sum(len(h["content"]) for h in history) <= LOCAL_CHARS:
+        return history
+    turns = [history[i : i + 2] for i in range(0, len(history), 2)]
+    size = [sum(len(h["content"]) for h in t) for t in turns]
+    last = len(turns) - 1
+    keep = {last} | {i for i, t in enumerate(turns) if DOCUMENT in t[0]["content"]}
+    asked = set(re.findall(r"\w{4,}", prompt.lower()))
+    said = [set(re.findall(r"\w{4,}", " ".join(h["content"] for h in t).lower())) for t in turns]
+    common = {w for w in asked if sum(w in s for s in said) > max(2, len(turns) // 2)}  # says little about any one turn
+    left = LOCAL_CHARS - sum(size[i] for i in keep)
+    for i in sorted(set(range(last)) - keep, key=lambda i: (-len((asked - common) & said[i]), -i)):
+        if size[i] <= left:
+            keep.add(i)
+            left -= size[i]
+    return [h for i in sorted(keep) for h in turns[i]]
 
 
 def again(store: Store, aid: int | None, model: str | None, prompt: str | None) -> Request:

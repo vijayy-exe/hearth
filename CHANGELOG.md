@@ -2,6 +2,19 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.8.0, 2026-12-30
+
+Added
+- Exact answers without a model for sums, percentages, units, dates and times in other cities. In a terminal the answer is
+  there after 0.04 s. Only a whole question that can mean one thing counts, the rest goes to a model as before. Turn it
+  off with `instant = false` in policy.toml
+- `ask doctor` says when this Mac is short of memory, the main reason for slow answers on 8 GB
+- The plan for version 2, in `docs/ROADMAP_V2.md`
+
+Changed
+- In a long chat, models on this Mac read the last turn, attached files and the turns that match the question, instead of
+  up to 12,000 characters each time. On an 8 GB Mac short of memory the next answer took 10.5 s instead of more than 62 s
+
 ## 1.7.1, 2026-12-29
 
 Fixed

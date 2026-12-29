@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 import shutil
+import subprocess
 import time
 
 from pydantic import BaseModel
@@ -22,6 +24,22 @@ class Check(BaseModel):
     state: str  # ok, fix or info
     detail: str
     fix: str = ""
+
+
+def memory() -> tuple[float, float] | None:
+    """Bytes of memory moved to disk, and bytes of memory in this Mac."""
+    try:
+        r = subprocess.run(
+            ["/usr/sbin/sysctl", "-n", "vm.swapusage", "hw.memsize"],
+            check=False,
+            capture_output=True,
+            timeout=5,
+            text=True,
+        )
+        used = re.search(r"used = ([\d.]+)M", r.stdout)
+        return (float(used[1]) * 2**20, float(r.stdout.split()[-1])) if used else None
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+        return None
 
 
 async def run_all(s: Session, daemon: bool = True) -> list[Check]:
@@ -68,6 +86,10 @@ async def run_all(s: Session, daemon: bool = True) -> list[Check]:
             add(m.id, True, f"ready, {left} days until the billing check")
     free = shutil.disk_usage(data_dir()).free / 1e9
     add("disk space", free > 5, f"{free:.0f} GB free", "free some space, models and swap need it")
+    if swap := memory():
+        gb = f"{swap[0] / 2**30:.1f} GB is on disk"
+        tight = f"short of memory, {gb}. Answers on this Mac are slow until large apps or virtual machines are closed"
+        add("memory", None, tight if swap[0] > swap[1] / 3 else f"enough, {gb}")
     row = s.store.db.execute("PRAGMA quick_check").fetchone()
     add("database", row[0] == "ok", "sound" if row[0] == "ok" else "damaged", "ask backup restore")
     add("audit log", s.store.verify_audit(), "hash chain checked", "someone changed the log, compare it with a backup")

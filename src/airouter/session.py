@@ -5,11 +5,14 @@ from __future__ import annotations
 import re
 import sys
 import threading
+import time
 from collections.abc import AsyncIterator, Callable
+from datetime import datetime
 from pathlib import Path
 
 import typer
 
+from . import instant
 from .config import data_dir, db_path, find_config_dir, load_allowlist, load_policy, load_providers, mark_reviewed
 from .fileguard import read_text
 from .longread import take_notes
@@ -23,8 +26,8 @@ from .rag import Index, rerank
 from .router.router import decide, run
 from .secrets import get_secret
 from .store import backup, crypto, upkeep
-from .store.db import Store
-from .types import Request, Tier
+from .store.db import Store, sha
+from .types import Decision, Request, Tier
 
 DB_KEY = "HEARTH_DB_KEY"
 BILLING_WARN_DAYS = 7
@@ -139,10 +142,34 @@ class Session:
         if entry:
             threading.Thread(target=self.ollama.load, args=(entry,), daemon=True).start()
 
+    def exact(self, req: Request) -> str | None:
+        """What code alone can answer, unless a person asked for a model."""
+        if req.context or req.model or req.task or req.think or req.long or not self.policy.get("instant", True):
+            return None
+        return instant.answer(req.prompt, datetime.now())
+
+    def instant(self, req: Request, source: str) -> str | None:
+        """An exact answer without a model. Never cached, since the time and the date are part of it."""
+        began = time.perf_counter()
+        if not (text := self.exact(req)):
+            return None
+        tier = req.tier or self.default
+        ms = int((time.perf_counter() - began) * 1000)
+        self.store.log(
+            model=instant.ID, tier=tier.value, task="instant", prompt_hash=sha(req.prompt), latency_ms=ms, ok=1,
+            tokens_in=0, tokens_out=0, cached=0, error=None,
+        )  # fmt: skip
+        if source and self.save:
+            self.store.save_answer(source, instant.ID, req, Decision(tier=tier, task="instant", candidates=[]), text)
+        return text
+
     async def answer(
         self, req: Request, use_cache: bool = True, source: str = "ask", say: Callable[[str], None] = lambda _: None
     ) -> AsyncIterator[str]:
-        """Stream an answer to a person, reading the context in pieces first when asked to."""
+        """Stream an answer to a person. Code answers what it can, and long context is read in pieces when asked to."""
+        if text := self.instant(req, source):
+            yield text
+            return
         if req.long:
             req = await take_notes(req, self.collect, say)
             say("answering from the notes")
@@ -155,6 +182,9 @@ class Session:
         """Through the daemon when it is up, in this process when it is not."""
         from . import client
 
+        if text := self.instant(req, "ask"):  # quicker here than through the daemon
+            yield text
+            return
         try:
             async for chunk in client.ask(req, use_cache, say):
                 yield chunk

@@ -96,6 +96,9 @@ def ask(
         long=long,
         chat=uuid.uuid4().hex,
     )
+    if why and s.exact(req):
+        typer.echo("no model needed, Hearth works this out itself")
+        return
     if why:
         typer.echo(decide(req, s.allow, s.max_age, s.store, s.default, s.cloud_first).model_dump_json(indent=2))
         return
