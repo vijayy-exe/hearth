@@ -29,7 +29,8 @@ only to read. `ask gmail off` deletes it on this Mac. Revoke it at Google as wel
 | Suspicious mail | A reply address at another domain, or a name that shows a different address |
 | Reminders | Written as you say them: "call Ravi tomorrow 5pm", "water the plants every Monday 8am" |
 | Reply drafts | A model on this Mac writes the text. You edit it, and it opens in your own mail app |
-| Questions | In Chat, choose "mail and calendar" under Sources. The answer names its sources |
+| Questions | In Chat, choose "mail and calendar" or "everything here" under Sources. The answer names its sources |
+| Search | The Search page finds mail, events and reminders beside chats, notes and files, while you type |
 
 ## What it cannot do
 - It has no code to send, change or delete mail, events or Apple reminders. A draft is a link that opens your mail app.

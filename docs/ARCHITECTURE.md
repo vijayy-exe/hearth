@@ -64,6 +64,12 @@ reply drafts, `when.py` reads dates, and `reminders.py` keeps Hearth's own remin
 `providers/anthropic.py` uses the official SDK. OpenAI and Grok go through `openai_compat.py`, Gemini through `gemini.py`. The router reserves the highest
 possible price in the `spend` table in one locked step, then replaces it with the real price from the usage report, or with the bill itself where the vendor sends it, as xAI does.
 
+## Recall
+`recall.py` searches six kinds of things in three places: chats, notes and reminders in the main database, mail, calendar
+and Apple Reminders in `desk.db`, and file passages in the index of `ask index`. `store/words.py` makes the word indexes.
+SQLite triggers keep them in step, so no code can forget to. An index holds words and positions, not the text. For each
+word of a question it asks every place which rows have it. A rare word is worth more, counted over all places together.
+
 ## Speed rules
 `start.py` answers what `instant.py` can before the rest of Hearth is loaded. Local models read less of a long chat, see
 `talk.recent`. The next steps are in `ROADMAP_V2.md`.

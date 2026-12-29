@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from ..types import Decision, Request
-from . import crypto
+from . import crypto, words
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY, ts REAL, model TEXT, tier TEXT, task TEXT,
@@ -34,6 +34,19 @@ CREATE TABLE IF NOT EXISTS reminders(id INTEGER PRIMARY KEY, ts REAL, text TEXT,
   done REAL, told REAL);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 """
+
+# What `recall.py` finds. Before 1.9 this wish was saved as part of a question.
+WISH = (
+    "\n\nUse only the text above and cite the [file:line] of each passage you use. "
+    "If it does not say, reply that the files do not say."
+)
+FOUND = (
+    words.Source(
+        "answers", 0, "replace(json_extract({r}.request,'$.prompt'),'" + WISH + "','')", "{r}.answer", "request, answer"
+    ),
+    words.Source("notes", 1, "''", "{r}.text", "text"),
+    words.Source("reminders", 2, "{r}.text", "''", "text"),
+)
 
 # Columns added after 1.0. Older databases gain them when they are opened.
 ADDED = [
@@ -81,6 +94,7 @@ class Store:
                 except crypto.LOCKED as e:
                     if "duplicate" not in str(e):  # another process added it first
                         raise
+        words.setup(self.db, FOUND)
 
     def log(self, **f) -> None:
         cols = ",".join(f)

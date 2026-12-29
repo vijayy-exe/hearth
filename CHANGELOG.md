@@ -2,6 +2,19 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.9.0, 2026-12-30
+
+Added
+- Recall: one search over chats, mail, calendar, reminders, notes and indexed files. On the Search page it finds while you
+  type. In a terminal it is `ask find WORDS`. It needs no model and stays on this Mac
+- A name of a day counts: "what do I have tomorrow", "mail from yesterday"
+- "Everything here" under Sources in Chat, and `ask find WORDS --ask`: a model on this Mac answers from what is found
+
+Changed
+- Questions about mail and calendar give the model only the parts that matter, at most about 6,000 characters instead of
+  15,000, and its answer names the mail or the event it is from
+- Mail that did not change is no longer written again at each refresh
+
 ## 1.8.0, 2026-12-30
 
 Added

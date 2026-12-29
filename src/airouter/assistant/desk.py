@@ -4,11 +4,8 @@ from __future__ import annotations
 
 import fcntl
 import json
-import math
 import os
-import re
 import time
-from collections import Counter
 from datetime import datetime
 from typing import Any
 
@@ -16,7 +13,7 @@ from pydantic import BaseModel, ValidationError
 
 from ..config import data_dir
 from ..session import Session
-from ..store import crypto
+from ..store import crypto, words
 from . import connect, gmail
 from .model import Event, Mail, Todo
 
@@ -36,6 +33,19 @@ STATES = {
     "offline": "Gmail could not be reached. What was read before is still here.",
     "unset": "No Gmail password is saved. In a terminal, run: ask gmail on",
 }
+
+_X = "json_extract({{r}}.body,'$.{}')".format
+_ALL = "(SELECT group_concat(atom,' ') FROM json_tree({{r}}.body,'$.{}') WHERE atom IS NOT NULL)".format
+# Read by recall.py. It lives in this file, so that mail is in no other one.
+FOUND = words.Source(
+    "items",
+    0,
+    f"coalesce({_X('subject')},{_X('title')},'')",
+    "||' '||".join(f"coalesce({x},'')" for x in [
+        *map(_X, ("name", "address", "text", "where", "notes", "calendar", "list")), _ALL("to"), _ALL("people"),
+    ]),
+    "body",
+)  # fmt: skip
 
 
 def path():
@@ -73,6 +83,7 @@ class Desk:
             self.db.execute("CREATE TABLE IF NOT EXISTS items(kind TEXT, id TEXT, body TEXT, PRIMARY KEY(kind,id))")
             self.db.execute("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT)")
             self.db.commit()
+            words.setup(self.db, (FOUND,))
         finally:
             os.umask(old)
 
@@ -119,12 +130,13 @@ class Desk:
                 continue
             if part.get("took"):
                 self.put("took", part["took"])  # how many mails and seconds, to see where a slow read got stuck
-            old = {x["id"]: x for x in self._items(kind)}
+            have = dict(self.db.execute("SELECT id,body FROM items WHERE kind=?", (kind,)).fetchall())
+            old = {i: json.loads(b) for i, b in have.items()}
             whole = not live and part.get(
                 "whole", True
             )  # a read that stopped early says nothing about what it did not reach
             first = time.time() - days * 86400
-            rows = {} if whole else {i: json.dumps(x) for i, x in old.items() if x.get("ts", first) >= first}
+            rows = {} if whole else {i: have[i] for i, x in old.items() if x.get("ts", first) >= first}
             for i in part.get("gone", []):
                 rows.pop(i, None)
             if kind == "mail" and not live:
@@ -144,8 +156,10 @@ class Desk:
                 if isinstance(item, Mail) and not item.text:
                     item.tries = old.get(item.id, {}).get("tries", 0) + bool(raw.get("tried") and not live)
                 rows[item.id] = item.model_dump_json()  # type: ignore[attr-defined]
-            self.db.execute("DELETE FROM items WHERE kind=?", (kind,))
-            self.db.executemany("INSERT INTO items VALUES(?,?,?)", [(kind, i, b) for i, b in rows.items()])
+            off = [(kind, i) for i, b in have.items() if rows.get(i) != b]
+            self.db.executemany("DELETE FROM items WHERE kind=? AND id=?", off)
+            new = [(kind, i, b) for i, b in rows.items() if have.get(i) != b]
+            self.db.executemany("INSERT INTO items VALUES(?,?,?)", new)
         self.db.commit()
         if live:
             return
@@ -157,35 +171,6 @@ class Desk:
         if "mail" in self.get("problems", {}):
             return False
         return self.get("partial", False) or any(not m.text and not m.tries for m in self.every_mail())
-
-    def search(self, question: str, k: int = 6) -> list[tuple[str, int, str]]:
-        """Mail and events that share the rarest words with the question, as (label, line, text)."""
-        docs = [
-            (
-                f"{'mail to ' + ', '.join(m.to) if m.sent else 'mail from ' + m.who}, {day(m.ts)}",
-                f"Subject: {m.subject}\nFrom: {m.name} {m.address}\n{m.text}",
-                m.ts,
-            )
-            for m in self.every_mail()
-        ]
-        for e in self.events():
-            people = ", ".join(str(p.get("name") or p.get("email", "")) for p in e.people)
-            hour = (
-                "all day"
-                if e.all_day
-                else f"{datetime.fromtimestamp(e.start):%H:%M} to {datetime.fromtimestamp(e.end):%H:%M}"
-            )
-            text = f"Event: {e.title}\nWhen: {day(e.start)}, {hour}\nWhere: {e.where}\nWith: {people}\n{e.notes}"
-            docs.append((f"calendar, {day(e.start)}", text, e.start))
-        words = {w for w in re.findall(r"\w{2,}", question.lower())}
-        bags = [set(re.findall(r"\w{2,}", (a + " " + b).lower())) for a, b, _ in docs]
-        seen = Counter(w for bag in bags for w in bag)
-        scored = [
-            (sum(math.log(1 + len(docs) / seen[w]) for w in words & bag), ts, label, text)
-            for bag, (label, text, ts) in zip(bags, docs, strict=True)
-        ]
-        best = sorted((x for x in scored if x[0] > 0), reverse=True)[:k]
-        return [(label.replace("]", " "), 1, text[:2500]) for _, _, label, text in best]
 
 
 def day(ts: float) -> str:

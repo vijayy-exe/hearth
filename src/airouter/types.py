@@ -25,6 +25,7 @@ class Request(BaseModel):
     notes: str = ""  # saved by the user, so trusted, unlike context
     prefer: list[str] = Field(default_factory=list)  # model ids a project prefers
     chat: str = ""  # groups the turns of one conversation
+    cite: bool = False  # answer only from the context, and name the passages
     untrusted: bool = False  # set when earlier turns carried file or pipe text
 
     @property

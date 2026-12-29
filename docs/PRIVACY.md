@@ -25,6 +25,8 @@
 | Reminders you add, spending on paid models | same file | until you delete it |
 | Copy of recent mail, events and Apple reminders | `~/.local/share/hearth/desk.db`, no backup | 14 days of mail, until `ask assistant off` |
 | Notes, projects, search index | same file | until you delete them |
+| Word index of chats, notes and reminders | same file | leaves with the text it is from |
+| Word index of mail and calendar | `desk.db`, never backed up | leaves with the mail |
 | Backups | `~/.local/share/hearth/backups` | the last seven days that had one |
 | Service log, without questions | `~/.local/share/hearth/logs` | about 4 MB |
 | API keys and tokens | macOS Keychain | until you delete them |

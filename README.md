@@ -37,6 +37,7 @@ answers with models that run on the Mac, and shows its reasons.</p>
 |---|---|
 | 🏠 **Private by default** | Private questions are answered on this Mac only, also when a model fails. |
 | ⚡ **Instant when it can be** | Sums, units, dates and time zones are worked out exactly, without a model. |
+| 🔎 **Finds anything** | One search over your chats, mail, calendar, reminders, notes and files, while you type. |
 | ☀️ **Plans your day** | Finds mail that needs you, promises, deadlines and clashes. It reads Mail and Calendar and cannot send or change anything. |
 | 🪙 **Free unless you decide** | Only models on a reviewed list can be called. Claude, OpenAI, Gemini and Grok work with your own key, by name only, up to a monthly limit you set. |
 | 🔍 **Shows its reasons** | Every answer can tell you which model gave it, and why, factor by factor. |
@@ -132,6 +133,8 @@ ask doctor                          # what works and what does not
 <!-- github --><details><summary><b>Every day: history, compare, projects, jobs, backups</b></summary><!-- /github -->
 
 ```bash
+ask find budget tomorrow            # search chats, mail, calendar, reminders, notes and files
+ask find "what does Priya need" --ask   # a model on this Mac answers from what is found
 ask history giraffe                 # search past questions, a number shows one in full
 ask history 12 --save chat.md       # that whole conversation as markdown
 ask again 12 --model ollama/qwen3.5:2b   # or --prompt "reworded". The privacy tier stays

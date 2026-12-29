@@ -1,12 +1,19 @@
 {% extends "base.html" %}
+{% macro lit(parts) %}{% for t, hit in parts %}{% if hit %}<mark>{{ t|visible }}</mark>{% else %}{{ t|visible }}{% endif %}{% endfor %}{% endmacro %}
 {% block main %}
-<header><h1>Search</h1></header>
-<form class="row" action="/search" method="get" role="search"><input type="search" name="q" id="prompt" value="{{ q }}" placeholder="Words to find" aria-label="Words to find">
-<select name="folder" aria-label="Where"><option value="">past answers</option>{% for f, n in folders %}<option value="{{ f }}"{% if f == folder %} selected{% endif %}>{{ f }}, {{ n }} files</option>{% endfor %}</select>
-<select name="tier" aria-label="Tier"><option value="">every tier</option>{% for t in ("private", "internal", "public") %}<option{% if t == tier %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
-<select name="model" aria-label="Model"><option value="">every model</option>{% for m in models %}<option value="{{ m }}"{% if m == model %} selected{% endif %}>{{ m|name }}</option>{% endfor %}</select><button>Search</button></form>
+<header><h1>Search</h1><button type="button" class="quiet" id="ask-all"{% if not everything %} hidden{% endif %}>Ask about this</button></header>
+<form class="row" action="/search" method="get" role="search"><input type="search" name="q" id="prompt" value="{{ q }}" placeholder="Words, a name or a day, like: budget tomorrow" aria-label="Words to find" autocomplete="off"{% if not folder %} hx-get="/search" hx-include="closest form" hx-trigger="input changed delay:200ms" hx-target="#found" hx-select="#found" hx-swap="outerHTML" hx-sync="this:replace"{% endif %}>
+{% if folder %}<input type="hidden" name="folder" value="{{ folder }}">{% elif kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+{% if kind == "chat" %}<select name="tier" aria-label="Tier"><option value="">every tier</option>{% for t in ("private", "internal", "public") %}<option{% if t == tier %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+<select name="model" aria-label="Model"><option value="">every model</option>{% for m in models %}<option value="{{ m }}"{% if m == model %} selected{% endif %}>{{ m|name }}</option>{% endfor %}</select>{% endif %}<button>Search</button></form>
+<div id="found">
+<div class="kinds" role="group" aria-label="Where to look"><a href="/search?q={{ q|urlencode }}"{% if not kind and not folder %} aria-current="true"{% endif %}>Everything</a>{% for id, title in kinds.items() %}<a href="/search?q={{ q|urlencode }}&amp;kind={{ id }}"{% if id == kind %} aria-current="true"{% endif %}>{{ title }}</a>{% endfor %}
+{% for f, n in folders %}<a href="/search?q={{ q|urlencode }}&amp;folder={{ f|urlencode }}" title="{{ f }}, {{ n }} files"{% if f == folder %} aria-current="true"{% endif %}>{{ f.split("/")[-1] }}</a>{% endfor %}</div>
 {% if note %}<p class="note warn">⚠ {{ note }}</p>{% endif %}
 {% if folder %}{% for path, line, text in hits %}<section class="card"><h3>{{ path }}:{{ line }}</h3><pre>{{ text|visible }}</pre></section>{% else %}<p class="dim">{% if q %}Nothing found.{% else %}Type a question to search this folder.{% endif %}</p>{% endfor %}
-{% else %}{% for a in found %}<section class="hit-row"><a href="{% if a.chat %}/?c={{ a.chat }}{% else %}/answer/{{ a.id }}{% endif %}">{{ a.prompt|short(120) }}</a><p>{{ a.answer|short(200) }}</p><small class="dim">{{ a.ts|when }}, {{ a.model|name }}, {{ a.tier }}{% if a.rating %}, rated {{ "good" if a.rating > 0 else "bad" }}{% endif %}</small></section>{% else %}<p class="dim">Nothing found.</p>{% endfor %}{% endif %}
-{% if not folders %}<p class="dim">To search your own files, run <code>ask index FOLDER</code> in a terminal.</p>{% endif %}
+{% elif old %}{% for a in found %}<section class="hit-row"><a href="{% if a.chat %}/?c={{ a.chat }}{% else %}/answer/{{ a.id }}{% endif %}">{{ a.prompt|short(120) }}</a><p>{{ a.answer|short(200) }}</p><small class="dim">{{ a.ts|when }}, {{ a.model|name }}, {{ a.tier }}{% if a.rating %}, rated {{ "good" if a.rating > 0 else "bad" }}{% endif %}</small></section>{% else %}<p class="dim">Nothing found.</p>{% endfor %}
+{% else %}{% for h in everything %}<section class="hit-row">{% if h.link %}<a href="{{ h.link }}"{% if h.kind == "mail" %} rel="noreferrer"{% if h.link.startswith("https") %} target="_blank"{% endif %}{% endif %}>{{ lit(h.head) }}</a>{% else %}<strong>{{ lit(h.head) }}{% if h.kind == "file" %}:{{ h.line }}{% endif %}</strong>{% endif %}
+{% if h.text and h.kind != "note" %}<p>{{ lit(h.parts) }}</p>{% endif %}<small class="dim">{% if h.kind == "mail" %}M{{ h.where[1:] }}{% else %}{{ kinds[h.kind] }}{% if h.where %}, {{ h.where }}{% endif %}{% endif %}{% if h.ts %}, {{ h.ts|dayname }}{% endif %}</small></section>{% else %}<p class="dim">{% if q %}Nothing found.{% else %}Find anything in your chats, mail, calendar, reminders, notes and files. It all stays on this Mac.{% endif %}</p>{% endfor %}{% endif %}
+</div>
+{% if not folders %}<p class="dim">To search your own files too, run <code>ask index FOLDER</code> in a terminal.</p>{% endif %}
 {% endblock %}

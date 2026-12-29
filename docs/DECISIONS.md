@@ -186,3 +186,17 @@ Hearth's own part was 13 to 38 ms to start, 23 ms for the Keychain and 0.1 ms to
 - **Ollama's own cache settings are left alone.** They are not Hearth's, and a cache on disk would hold private text.
 - **Exact answers skip loading the rest of Hearth.** In a terminal they were there after 0.04 s, median of 7 runs. Starting any
   other command took 0.22 s, as before.
+
+# Version 1.9 decisions, 2026-12-30
+- **Recall uses words, not meaning.** It has to answer while a person types, and an embedding model needs seconds to load on an
+  8 GB Mac. `ask docs` and a folder under Sources still use both.
+- **Two indexes and not one.** Mail stays in `desk.db`, which is never backed up. A shared index would have copied its words into
+  the backups.
+- **SQLite's secure delete is on** for the word indexes, so the words of a deleted mail or answer do not stay in the file.
+- **On 20 questions about made up data** the right result was first for 18 and in the first three for all 20. The ranking was
+  tuned on the same questions, so expect less on others.
+- **The model reads less.** For one question about made up mails with long texts, `qwen3.5:4b` got 2,179 characters instead of
+  12,897. It answered correctly after 19 s. With the longer text it was not finished after 46 s. One run, on an 8 GB Mac short of memory.
+- **New words to ask for sources.** With "cite the [file:line]" the model said that a mail did not hold the answer, though it did.
+  The new wording was right on that mail and on a file. Two questions, one run each.
+- **Recall is never used by itself.** A plain question does not search your things unless you choose a source.

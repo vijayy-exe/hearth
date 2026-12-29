@@ -23,7 +23,7 @@ from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import checks, feedback, jobs, projects, secrets, talk
+from .. import checks, feedback, jobs, projects, recall, secrets, talk
 from ..assistant import desk, reminders, sample, think, write
 from ..cli_assistant import WHAT, switch
 from ..cli_paid import before
@@ -39,7 +39,7 @@ from ..config import (
 )
 from ..fileguard import BLOCKED, MAX_BYTES, _is_blocked
 from ..providers.base import ProviderError
-from ..rag import CITE, Index, as_context
+from ..rag import Index, as_context
 from ..session import Session, visible
 from ..store import crypto
 from ..store.upkeep import DEFAULTS
@@ -73,7 +73,7 @@ GROUPS = [
     ("Insight", ("overview", "models", "evals", "audit")),
     ("Hearth", ("settings", "docs")),
 ]
-DESK = "@desk"  # stands for mail and calendar in the chat's Sources menu
+DESK, ALL = "@desk", "@all"  # mail and calendar, or all of it, in the chat's Sources menu
 
 
 class File(BaseModel):
@@ -185,14 +185,6 @@ def build(s: Session, body: Send) -> tuple[Question, list[str]]:
     return q, sources
 
 
-def about_desk(s: Session, question: str) -> list[tuple[str, int, str]]:
-    d = desk.Desk(s)
-    try:
-        return d.search(question)
-    finally:
-        d.close()
-
-
 def schedule(day: think.Day) -> list[tuple[str, float, Any]]:
     """Events and free time in one list, by start."""
     out: list[tuple[str, float, Any]] = [("event", e.start, e) for e in day.events]
@@ -214,19 +206,24 @@ async def stream(body: Send, hub: Daemon):
         if body.folder:
             if body.tier != Tier.private:
                 raise Refuse("questions about your files, mail and calendar are always private")
-            if body.folder == DESK:
-                hits = about_desk(s, body.prompt)
+            mine = body.folder in (DESK, ALL)
+            if mine:
+                about = ("mail", "calendar", "reminder") if body.folder == DESK else ()
+                hits = recall.passages(s, body.prompt, about, chat=body.chat)
             else:
                 hits = await s.search_docs(Path(body.folder), body.prompt)
             if not hits:
-                raise Refuse("nothing found in " + ("your mail and calendar" if body.folder == DESK else "that folder"))
+                raise Refuse(
+                    "nothing found in "
+                    + ({DESK: "your mail and calendar", ALL: "what Hearth holds"}.get(body.folder, "that folder"))
+                )
             q = q.model_copy(
                 update={
                     "context": "\n\n".join(c for c in (q.context, as_context(hits)) if c),
-                    "prompt": q.prompt + CITE,
+                    "cite": True,
                 }
             )
-            sources += dict.fromkeys(path if body.folder == DESK else f"{path}:{line}" for path, line, _ in hits)
+            sources += dict.fromkeys(f"{path}:{line}" if line else path for path, line, _ in hits)
         yield sse("start", {"sources": sources})
         before = s.store.db.execute("SELECT coalesce(max(id),0) FROM answers").fetchone()[0]
         says: list[str] = []
@@ -656,7 +653,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
     # Search
 
     @app.get("/search")
-    async def search(q: str = "", tier: str = "", model: str = "", folder: str = ""):
+    async def search(q: str = "", kind: str = "", tier: str = "", model: str = "", folder: str = ""):
         with opened() as s:
             Index(s.store)
             folders = s.store.db.execute("SELECT root,count(*) FROM files GROUP BY root ORDER BY root").fetchall()
@@ -667,10 +664,13 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                     hits = await s.search_docs(Path(folder), q, reorder=False)
                 except ProviderError as e:
                     note = str(e)
-            found = [] if folder else talk.search(s.store, q, 200 if tier or model else 50)
+            kind = kind if kind in recall.KINDS else ""
+            old = kind == "chat" and bool(tier or model or not q)  # the plain list, newest first
+            found = talk.search(s.store, q, 200 if tier or model else 50) if old and not folder else []
             found = [a for a in found if (not tier or a["tier"] == tier) and (not model or a["model"] == model)][:50]
+            all_ = [] if folder or old else recall.find(s, q, [kind] if kind else (), 30, typing=True)
             return page(
-                "search", s, q=q, tier=tier, model=model, folder=folder, folders=folders, found=found, hits=hits, note=note,
+                "search", s, q=q, kind=kind, kinds=recall.KINDS, old=old, everything=all_, tier=tier, model=model, folder=folder, folders=folders, found=found, hits=hits, note=note,
                 models=[m.id for m in s.allow],
             )  # fmt: skip
 

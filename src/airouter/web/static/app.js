@@ -82,6 +82,7 @@ function offers() {
   if (!text) return hits;
   return [...hits,
     { name: `Ask: ${text}`, go: () => { sessionStorage.setItem("ask", text); location.href = "/"; } },
+    { name: `Search: ${text}`, go: () => { location.href = "/search?q=" + encodeURIComponent(text); } },
     { name: `Remind me: ${text}`, go: async () => {
       const r = await post("/today/remind", new URLSearchParams({ text }));
       flash(JSON.parse(r.headers.get("HX-Trigger") || "{}").flash || "That did not work.");
@@ -109,6 +110,13 @@ words.onkeydown = (e) => {
   else if (e.key === "Enter") { e.preventDefault(); choices.children[at]?.click(); }
 };
 palette.onclick = (e) => { if (e.target === palette) palette.close(); };
+
+// From a search to a question about it
+document.addEventListener("click", (e) => {
+  if (e.target.id !== "ask-all") return;
+  sessionStorage.setItem("ask", $("#prompt").value); sessionStorage.setItem("from", "@all"); location.href = "/";
+});
+document.addEventListener("htmx:afterSwap", () => { const b = $("#ask-all"); if (b) b.hidden = !$("#found .hit-row"); });
 
 // Shortcuts
 let g = 0;
@@ -165,6 +173,7 @@ if (chat) {
     if (t && !chat.locked) { tier.value = t; showTier(); }
   });
   log.scrollTop = log.scrollHeight;
+  if (sessionStorage.getItem("from")) { form.elements.folder.value = sessionStorage.getItem("from"); sessionStorage.removeItem("from"); }
   if (sessionStorage.getItem("ask")) { prompt.value = sessionStorage.getItem("ask"); sessionStorage.removeItem("ask"); }
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };

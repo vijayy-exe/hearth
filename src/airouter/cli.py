@@ -10,13 +10,13 @@ from pathlib import Path
 
 import typer
 
-from . import checks, projects
+from . import checks, projects, recall
 from . import jobs as jobq
 from .config import find_config_dir
 from .fileguard import FileRefused, read_text
 from .policy.engine import check
 from .providers.base import ProviderError
-from .rag import CITE, Index, as_context
+from .rag import Index, as_context
 from .router.router import decide
 from .secrets import set_secret
 from .session import CONTROL, Session, app, clean, data_dir, fail, tier_of
@@ -272,13 +272,47 @@ def docs(
             for path, line, text in hits:
                 typer.echo(clean(f"{path}:{line}  {' '.join(text.split())[:100]}"))
             return
-        await s.show(Request(prompt=question + CITE, context=as_context(hits), tier=Tier.private, task="chat"))
+        await s.show(Request(prompt=question, context=as_context(hits), tier=Tier.private, task="chat", cite=True))
         typer.echo("\nsources: " + clean(", ".join(dict.fromkeys(f"{p}:{n}" for p, n, _ in hits))))
 
     try:
         asyncio.run(go())
     except ProviderError as e:
         raise fail(str(e)) from e
+
+
+@app.command()
+def find(
+    words: list[str] = typer.Argument(..., help="Words, names or a day, like: budget tomorrow"),
+    where: list[str] = typer.Option([], "--in", help="chat, mail, calendar, reminder, note or file"),
+    n: int = typer.Option(10, "-n"),
+    ask_: bool = typer.Option(False, "--ask", help="Let a model on this Mac answer from what is found"),
+):
+    """Search everything Hearth holds: chats, mail, calendar, reminders, notes and indexed files."""
+    if odd := [w for w in where if w not in recall.KINDS]:
+        raise fail(f"{clean(odd[0])} is not one of {', '.join(recall.KINDS)}", 2)
+    s, question = Session(), " ".join(words)
+    if ask_:
+        if not (hits := recall.passages(s, question, where)):
+            raise fail("nothing found")
+        req = Request(
+            prompt=question, context=as_context(hits), tier=Tier.private, task="chat", cite=True, chat=uuid.uuid4().hex
+        )
+        try:
+            asyncio.run(s.show(req))
+        except ProviderError as e:
+            raise fail(str(e)) from e
+        typer.echo("\nsources: " + clean("; ".join(dict.fromkeys(f"{name}:{n}" if n else name for name, n, _ in hits))))
+        return
+    found = recall.find(s, question, where, n)
+    for h in found:
+        day = time.strftime("%Y-%m-%d", time.localtime(h.ts)) if h.ts else ""
+        title = " ".join(h.title.split())[:90] + (f":{h.line}" if h.kind == "file" else "")
+        typer.echo(clean("  ".join(x for x in (f"{h.kind:8}", day, title, h.where) if x)))
+        if h.text and h.kind != "note":
+            typer.echo(clean("          " + "".join(t for t, _ in h.parts)))
+    if not found:
+        typer.echo("nothing found")
 
 
 @app.command()

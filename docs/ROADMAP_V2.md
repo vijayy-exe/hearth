@@ -33,7 +33,8 @@ billing rules and approvals stay above all four, and no model gets tools.
 ## Phases
 1. **Instant answers and shorter reading.** Lane 1. For local models, the newest turns and the earlier ones that matter to the
    question instead of the whole conversation. A health check that says when memory is short. Built in 1.8.0
-2. **Recall.** One search box and one command over everything Hearth holds, with links to the source, also as a source in Chat
+2. **Recall.** One search box and one command over everything Hearth holds, with links to the source, also as a source in Chat.
+   Built in 1.9.0
 3. **Files as people have them.** PDFs, scans and screenshots, read on this Mac with what macOS already has
 4. **Facts from the web, only for public questions.** Off until a person turns it on, since it sends the question to one
    more place. Pages count as untrusted text, and every fact names its page

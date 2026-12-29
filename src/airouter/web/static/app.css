@@ -65,6 +65,7 @@ td.state.ok { white-space: nowrap; } .state.ok { color: var(--good); } .state.fi
 #flash { position: fixed; right: 20px; bottom: 20px; z-index: 20; max-width: 420px; background: var(--ink); color: var(--surface); border-radius: 10px; padding: 10px 16px; overflow-wrap: anywhere; }
 dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--edge); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / .22); padding: 20px 24px; } dialog::backdrop { background: rgb(0 0 0 / .4); }
 .diff .add { background: var(--add); display: block; } .diff .del { background: var(--del); display: block; }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; } .kinds a { padding: 3px 11px; border: 1px solid var(--edge); border-radius: 14px; color: var(--dim); font-size: 13px; } .kinds a[aria-current] { background: var(--solid); border-color: var(--solid); color: var(--on); } mark { background: var(--track); color: inherit; border-radius: 3px; padding: 0 1px; }
 .hit-row { padding: 10px 0; border-bottom: 1px solid var(--line); } .hit-row p { margin: 2px 0; }
 .asked { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .body { overflow-wrap: anywhere; } .body > :last-child { margin-bottom: 0; } .body table { margin: 0 0 10px; } .body td, .body th { border: 1px solid var(--line); padding: 5px 10px; } .body h1 { font-size: 20px; margin: 14px 0 8px; } .body h2 { font-size: 17px; margin: 18px 0 6px; } .body ul, .body ol { margin: 0 0 8px; padding-left: 22px; } .body .state, .body table { max-width: 100%; }

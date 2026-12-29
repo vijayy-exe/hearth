@@ -200,6 +200,16 @@ async def test_dashboard_in_a_real_browser(isolated, monkeypatch, tmp_path):
                     await c.until("document.querySelector('.health table')")
                 assert await c.js("document.documentElement.scrollWidth <= innerWidth"), f"{page} scrolls sideways"
                 await c.shot(page)
+            await c.go(f"{base}/search")
+            await c.js(
+                "const w=document.querySelector('#prompt'); w.value='spring budg'; w.dispatchEvent(new Event('input'))"
+            )
+            await c.until("document.querySelectorAll('#found mark').length > 2")  # while typing, without a reload
+            assert await c.js("document.querySelector('#prompt').value === 'spring budg' && !location.search")
+            await c.shot("search-found")
+            await c.js("document.querySelector('#ask-all').click()")
+            await c.until("document.querySelector('#prompt')?.value === 'spring budg'")
+            assert await c.js("document.querySelector('[name=folder]').value") == "@all"
             await c.go(f"{base}/models")
             await c.js(
                 "window.confirm = () => true; document.querySelector('form[hx-post=\"/models/disable\"] button').click()"

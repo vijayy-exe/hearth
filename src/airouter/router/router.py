@@ -163,7 +163,7 @@ async def run(
     tries = d.candidates[: min(max_fallbacks, 2) + 1]
     for attempt, mid in enumerate(tries):
         entry, started, sent, usage = by_id[mid], time.time(), False, Usage()
-        extra = json.dumps([req.history, req.think, req.notes])
+        extra = json.dumps([req.history, req.think, req.notes, req.cite])
         key = store.cache_key(mid, d.tier.value, req.prompt, req.context, extra)
 
         def log(ok: int, error: str | None = None, cached: int = 0) -> None:

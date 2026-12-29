@@ -14,6 +14,10 @@ DATA_SYSTEM = (
     "Reply with the answer to the question and nothing else."
 )
 DOCUMENT = "Document as a JSON string:"  # marks a turn that carries a file
+CITE = (
+    "\n\nUse only the text above. After each fact, repeat the name in [brackets] that stands before the passage it is from. "
+    "If the text does not say, reply that it does not say."
+)
 STOPPED = "\n[stopped at the length limit]"
 
 
@@ -57,7 +61,7 @@ def messages(req: Request) -> list[dict[str, str]]:
     return [
         {"role": "system", "content": system},
         *req.history,
-        {"role": "user", "content": user_text(req.prompt, req.context)},
+        {"role": "user", "content": user_text(req.prompt + (CITE if req.cite else ""), req.context)},
     ]
 
 
