@@ -286,7 +286,14 @@ def test_an_answer_from_everything_stays_on_this_mac(full, ollama):  # noqa: F81
 async def test_search_page_shows_all_kinds_and_marks_words(full, ollama):  # noqa: F811
     r = await Site().get("/search?q=budget")
     assert r.status_code == 200
-    for want in ("Spring <mark>budget</mark>", "plan.md", "4471", "<mark>Budget</mark> review", "How do I plan a", "Mail from Priya Nair"):
+    for want in (
+        "Spring <mark>budget</mark>",
+        "plan.md",
+        "4471",
+        "<mark>Budget</mark> review",
+        "How do I plan a",
+        "Mail from Priya Nair",
+    ):
         assert want in r.text, want
     only = await Site().get("/search?q=budget&kind=note")
     assert "4471" in only.text and "plan.md" not in only.text
