@@ -24,10 +24,11 @@ from .think import ROBOT
 
 HOST = "imap.gmail.com"
 LOGIN = "GMAIL_LOGIN"  # in the Keychain: the address, a space, the app password
-MOST = 300  # mails from each of inbox and sent
+MOST = 1000  # mails from each of inbox and sent, the newest
 SECONDS = 60  # for texts in one read. What is left comes in the next one
 SIZE = 64_000  # bytes of one mail, the text comes before attachments
-AT_ONCE = 25
+AT_ONCE = 50
+LINE = 300  # mails named in one request, since a server may refuse a very long line
 ADDRESS = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 PASSWORD = re.compile(r"[a-z]{16}")  # how Google makes app passwords
 HEADERS = "FROM TO REPLY-TO SUBJECT MESSAGE-ID LIST-ID LIST-UNSUBSCRIBE PRECEDENCE AUTO-SUBMITTED"
@@ -72,8 +73,8 @@ def leave(c: imaplib.IMAP4) -> None:
 def fetch(c: imaplib.IMAP4, uids: list[int], what: str) -> dict[int, tuple[bytes, bytes]]:
     """For each mail, what the server said about it and the part of the mail that was asked for."""
     rows: list[list[bytes]] = []
-    if uids:
-        kind, data = c.uid("FETCH", ",".join(map(str, uids)), f"(UID {what})")
+    for i in range(0, len(uids), LINE):
+        kind, data = c.uid("FETCH", ",".join(map(str, uids[i : i + LINE])), f"(UID {what})")
         if kind != "OK":
             raise imaplib.IMAP4.error("not read")
         for x in data:

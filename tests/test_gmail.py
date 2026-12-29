@@ -411,3 +411,14 @@ def test_password_and_mail_leave_no_trace(on, conf, tmp_path, caplog, capfd):  #
                 assert p.name.startswith("desk.db") and secret != PASSWORD, p  # the copy of the mail itself
     assert (config.data_dir() / "desk.db").stat().st_mode & 0o077 == 0
     assert not session.app.pretty_exceptions_show_locals  # a crash report would show what is being typed
+
+
+def test_a_busy_inbox_is_read_for_all_of_its_days(on):
+    for n in range(1, 701):  # more than 300, the oldest were once left out without a word
+        on.put("INBOX", n, letter(f"Mail {n}"), days=13.5 - n / 60)
+    assert desk.refresh(Session()) == ""
+    mails, problems = kept()
+    assert len(mails) == 700 and not problems
+    assert all(m.text for m in mails.values())
+    lists = [x.split()[2].count(",") + 1 for x in on.said if x.startswith("UID FETCH")]
+    assert max(lists) <= 300  # a server may refuse a very long line

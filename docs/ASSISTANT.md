@@ -45,7 +45,7 @@ Hearth makes a small app, Hearth Assistant, on your Mac from `src/airouter/assis
 to that app and not to your terminal. You can take it back in System Settings, Privacy & Security. The app writes what
 it read to a file in a folder only you can open, and Hearth deletes that file at once.
 
-The copy Hearth keeps is `desk.db`: 14 days of inbox and sent mail, at most 80 of each, or 300 with Gmail read directly, and 4,000 characters of a mail,
+The copy Hearth keeps is `desk.db`: 14 days of inbox and sent mail, at most 80 of each, or the newest 1,000 with Gmail read directly, and 4,000 characters of a mail,
 events up to two weeks ahead, and open reminders. It is encrypted when the main database is. It is never backed up or
 exported. `ask assistant off` deletes it.
 
@@ -58,8 +58,9 @@ not try again until you ask it to, since many wrong tries can lock an account.
 
 ## Tested, and not tested
 Gmail reading was tested against a made up server that refuses every command that does not read, with dropped connections,
-wrong passwords and hostile mails. It was not tested with a real Gmail account. The link to open a mail in Gmail was not
-tested there either.
+wrong passwords and hostile mails. On 2026-12-29 a real account was connected. The first read took 17 seconds for 300
+mails, and the list was there after 3.6. The next read took 3.0. That inbox had more than 300 mails in the 14 days, and versions before
+1.7.1 left out all but the newest 300. The link to open a mail in Gmail is not tested with a real account yet.
 
 The rules, the page and the helper's code were tested with made up data. The helper app was built, signed and started on
 macOS 26.7 without permission, and answered that it had none. The first real

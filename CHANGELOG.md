@@ -2,6 +2,11 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.7.1, 2026-12-29
+
+Fixed
+- With Gmail read directly, a busy inbox was read only for its newest 300 mails, and nothing said so. It is now up to 1,000
+
 ## 1.7.0, 2026-12-28
 
 Changed
