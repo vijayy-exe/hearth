@@ -2,6 +2,12 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.11.1, 2026-12-30
+
+Fixed
+- `ask index` and `ask docs --search` work while Ollama is closed, by words alone. Before, `ask index` said that it failed
+  although the words were indexed
+
 ## 1.11.0, 2026-12-30
 
 Added

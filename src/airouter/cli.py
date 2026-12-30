@@ -265,8 +265,8 @@ def index(
 
     try:
         typer.echo(asyncio.run(go()))
-    except ProviderError as e:
-        raise fail(str(e)) from e
+    except ProviderError as e:  # the words are indexed by now, and they are enough to search
+        typer.echo(f"search stays by keyword for now: {clean(str(e))}. Then run this again to search by meaning too")
 
 
 @app.command()

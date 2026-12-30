@@ -221,9 +221,17 @@ def test_a_page_is_called_a_page(folder, conf):  # noqa: F811
     )
     (folder / "bill.pdf").write_bytes(PDF)
     r = go.invoke(cli.app, ["index", str(folder)])
-    assert r.exit_code == 0
+    assert r.exit_code == 0, r.output
     assert "bill.pdf, page 2" in go.invoke(cli.app, ["find", "hedge"]).output
     assert recall.passages(Session(), "hedge")[0][:2] == ("bill.pdf", 2)
+
+
+def test_words_are_enough_while_ollama_is_closed(folder, conf):  # noqa: F811
+    (folder / "bill.pdf").write_bytes(PDF)
+    r = go.invoke(cli.app, ["index", str(folder)])
+    assert r.exit_code == 0 and "stays by keyword" in r.output and "Ollama is not running" in r.output
+    r = go.invoke(cli.app, ["docs", "hedge", "--in", str(folder), "--search"])
+    assert r.exit_code == 0 and "bill.pdf, page 2" in r.output
 
 
 # On the dashboard

@@ -18,7 +18,7 @@ from .fileguard import read_text
 from .longread import take_notes
 from .policy.engine import days_left, hard_rule
 from .providers.anthropic import AnthropicProvider
-from .providers.base import Provider
+from .providers.base import Provider, ProviderError
 from .providers.gemini import GeminiProvider
 from .providers.ollama import OllamaProvider
 from .providers.openai_compat import OpenAICompatProvider
@@ -205,8 +205,12 @@ class Session:
 
     async def search_docs(self, folder: Path, question: str, reorder: bool = True) -> list[tuple[str, int, str]]:
         """Passages from an indexed folder. Embeddings and reranking also run on this Mac."""
-        idx, model = Index(self.store), await self.embedder()
-        vec = await idx.query_vector(question, model, lambda t: self.ollama.embed(model, t)) if model else None
+        idx, model, vec = Index(self.store), "", None
+        try:
+            if model := await self.embedder():
+                vec = await idx.query_vector(question, model, lambda t: self.ollama.embed(model, t))
+        except ProviderError:  # words alone find most things
+            model = ""
         reorder = reorder and bool(self.policy.get("search", {}).get("rerank"))
         hits = idx.search(folder, question, k=12 if reorder else 6, vector=vec, model=model)
         return (await rerank(question, hits, self.collect))[:6] if reorder and len(hits) > 1 else hits

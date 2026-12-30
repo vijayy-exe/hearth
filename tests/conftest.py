@@ -2,6 +2,7 @@ import atexit
 import json
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -24,6 +25,9 @@ config.set_fields(REVIEWED / "allowlist.toml", {m.id for m in _all if m.local}, 
 _groq = {"groq/openai/gpt-oss-120b"}
 config.set_fields(REVIEWED / "allowlist.toml", _groq, {"reviewed": _today, "billing_confirmed": _today})
 config.set_fields(REVIEWED / "allowlist.toml", _groq, {"enabled": True})
+if "live" not in sys.argv:  # no test may lean on the Ollama of the Mac it runs on
+    _p = REVIEWED / "providers.toml"
+    _p.write_text(_p.read_text().replace("127.0.0.1:11434", "127.0.0.1:1"))
 config.PROJECT_CONFIG = REVIEWED
 os.environ["HOME"] = str(REVIEWED.parent)  # never the real home folder, whatever a test forgets
 
