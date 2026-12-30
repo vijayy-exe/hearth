@@ -331,6 +331,39 @@ if (chat) {
       const r = await post(`/rate/${id}/${what}`, new URLSearchParams({ reason }));
       flash(await r.text());
       if (r.ok) for (const x of ["up", "down"]) $(`[data-do=${x}]`, tools).setAttribute("aria-pressed", String(x === what || (x === "down" && what === "flag")));
+    } else if (what === "check") {
+      if (chat.stop) return;
+      const pick = $("#model").selectedOptions[0], other = pick.value && pick.value.split("/").slice(1).join("/") !== $(".by", tools).textContent;
+      if (other && pick.dataset.kind === "paid" && !window.confirm(`Ask ${pick.textContent} to check? It is charged to your account.`)) return;
+      $(".checked", article)?.remove();
+      const box = el("div", "checked", "Looking for a second model…");
+      box.setAttribute("aria-live", "polite");
+      article.append(box);
+      box.scrollIntoView({ block: "nearest" });
+      chat.stop = new AbortController();
+      $("#send").hidden = true; $("#stop").hidden = false;
+      let ok = false;
+      try {
+        const r = await post("/check/" + id, new URLSearchParams({ model: other ? pick.value : "" }), undefined, chat.stop.signal);
+        if (!r.ok) throw new Error(await r.text());
+        for await (const [kind, data] of events(r)) {
+          if (kind === "say") box.textContent = data + "…";
+          else if (kind === "error") throw new Error(data);
+          else if (kind === "done") {
+            ok = true;
+            box.dataset.verdict = data.verdict;
+            const why = el("div");
+            why.innerHTML = data.html; // made by the server from escaped text, without links, images or HTML
+            box.replaceChildren(el("strong", "", data.title), why, el("p", "dim", "A second opinion, not a proof. Both can be wrong."));
+          }
+        }
+        if (!ok) throw new Error("The check was cut off.");
+      } catch (e) {
+        box.textContent = e.name === "AbortError" ? "Stopped." : e instanceof TypeError ? "Hearth is not running. In a terminal, run: ask dashboard" : e.message;
+      }
+      chat.stop = null;
+      $("#send").hidden = false; $("#stop").hidden = true;
+      box.scrollIntoView({ block: "nearest" });
     } else if (what === "redo" || what === "compare") {
       if (chat.stop) return;
       let you = article.previousElementSibling;

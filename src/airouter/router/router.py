@@ -76,7 +76,9 @@ def paid_rule(m: ModelEntry, req: Request, store: Store) -> str | None:
 
 
 def secret_in(req: Request) -> str | None:
-    return keyscan.found("\n".join([req.prompt, req.context, req.notes, *(h["content"] for h in req.history)]))
+    return keyscan.found(
+        "\n".join([req.prompt, req.context, req.notes, req.check, *(h["content"] for h in req.history)])
+    )
 
 
 def decide(
@@ -108,7 +110,7 @@ def decide(
             why = "cooling down"
         if not why and store.headroom(m.id, m.daily_limit) <= 0:
             why = "daily quota used"
-        if not why and task not in m.capabilities and task not in ("chat", "summary"):
+        if not why and task not in m.capabilities and task not in ("chat", "summary", "check"):
             why = "input too long for this model" if task == "long" else f"lacks capability {task}"
         if not why and enforce_floor:
             why = floor(m, req, store)
@@ -163,7 +165,7 @@ async def run(
     tries = d.candidates[: min(max_fallbacks, 2) + 1]
     for attempt, mid in enumerate(tries):
         entry, started, sent, usage = by_id[mid], time.time(), False, Usage()
-        extra = json.dumps([req.history, req.think, req.notes, req.cite])
+        extra = json.dumps([req.history, req.think, req.notes, req.cite, *([req.check] if req.check else [])])
         key = store.cache_key(mid, d.tier.value, req.prompt, req.context, extra)
 
         def log(ok: int, error: str | None = None, cached: int = 0) -> None:

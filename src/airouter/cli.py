@@ -68,6 +68,7 @@ def ask(
     think: bool = typer.Option(False, "--think", help="Let the model reason first (slower)"),
     notes: bool = typer.Option(False, "--notes", help="Include your saved notes"),
     project: str = typer.Option(None, "--project", help="Use a project's tier, folders, models and notes"),
+    check_it: bool = typer.Option(False, "--check", help="Then let a second model check the answer"),
     web: bool = typer.Option(False, "--web", help="Look up facts on Wikipedia first, with --public. See: ask web"),
     bg: bool = typer.Option(False, "--bg", help="Queue it and return at once"),
     no_cache: bool = typer.Option(False, "--no-cache"),
@@ -77,6 +78,10 @@ def ask(
     if not prompt:
         raise fail("no prompt", 2)
     s = Session()
+    if check_it and (bg or not s.save):
+        raise fail(
+            "--check needs an answer now, so not --bg" if bg else "--check needs history, turn it on in Settings", 2
+        )
     p = open_project(s, project)
     tier = tier_of(private, internal, public) or (p.tier if p else s.default)
     ctx = [] if sys.stdin.isatty() else [sys.stdin.read()]
@@ -120,6 +125,9 @@ def ask(
         asyncio.run(s.show(req, not no_cache))
         if pages:
             typer.echo("\nSources:\n" + "\n".join(p.url for p in pages))
+        if check_it:
+            aid = s.store.db.execute("SELECT max(id) FROM answers WHERE chat=?", (req.chat,)).fetchone()[0]
+            cli_quality.show_check(s, aid, None)
     except ProviderError as e:
         raise fail(str(e)) from e
     finally:

@@ -30,7 +30,7 @@ possible price fits in what is left of your monthly limit. If it fails, nothing 
 | Part | Effect |
 |---|---|
 | quality | 1 to 4, from the allowlist |
-| evals | from -1.5 to 0.5, after three cases of that kind |
+| evals | from -1.5 to 0.5, after three cases of that kind. Checking an answer is a kind of its own |
 | thumbs | from -1 to 1 |
 | latency | up to -1.5 |
 | quota | up to -2 as the free limit runs out |

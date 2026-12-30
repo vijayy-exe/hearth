@@ -10,6 +10,7 @@ from ..talk import recent
 from ..types import ModelEntry, Request, Usage
 from .base import STOPPED, ProviderError, messages, parse
 
+MAX_CHECK = 600  # tokens. A check took 300 at most, unless the model was caught in a loop
 MAX_ANSWER = 4096  # tokens. Without a cap, a small model caught in a loop never stops.
 
 
@@ -25,13 +26,16 @@ class OllamaProvider:
         less = req.model_copy(update={"history": recent(req.history, req.prompt)})
         body: dict = {"model": entry.name, "messages": messages(less), "stream": True, "think": req.think}
         body["keep_alive"] = "10m"
-        body["options"] = {"num_predict": MAX_ANSWER}
+        most = MAX_CHECK if req.check else MAX_ANSWER
+        body["options"] = {"num_predict": most}
         if entry.max_context:
             used = sum(len(m["content"]) for m in body["messages"]) // 3
             body["options"] = {
                 "num_ctx": entry.max_context,
-                "num_predict": min(MAX_ANSWER, max(entry.max_context - used, 512)),
+                "num_predict": min(most, max(entry.max_context - used, 512)),
             }
+        if req.check:
+            body["options"]["temperature"] = 0  # the same answer gets the same verdict
         try:
             async with self.client.stream("POST", f"{self.base_url}/api/chat", json=body) as r:
                 if r.status_code == 404:

@@ -227,3 +227,20 @@ Hearth's own part was 13 to 38 ms to start, 23 ms for the Keychain and 0.1 ms to
   tuned on the same questions, so expect less on others. A lookup took 0.6 to 1.6 s.
 - **The text is data.** It goes to a model as one JSON string like a file does, only to models that passed the injection evals, and
   square brackets in it are changed, since those name a source.
+
+# Version 1.12 decisions, 2026-12-30
+- **The checker works the question out first.** Small models agree with what they are shown. On 13 made up answers `qwen3.5:2b`
+  judged 4 right when it was asked whether the answer is right, and 12 when it first had to find its own answer.
+- **A check on this Mac uses temperature 0** and at most 600 tokens. With Ollama's default, the same model doubted 3 of 12
+  right answers, and agreed when some were asked again. With 0 it doubted none. Two of 52 checks had run on for a minute and a half.
+- **Measured with 26 made up answers,** half of them wrong, one run each. Judged correctly: `qwen3.5:2b` 25, 4 s each.
+  `qwen3.5:4b` 24, 6 s each. The free model at Groq 25, under 1 s each.
+- **Measured with 14 real answers** of `qwen3.5:4b`, checked by `qwen3.5:2b`: both wrong ones were caught, none of the 12 right
+  ones was doubted. The setting was chosen on the same answers, so expect less on others.
+- **Not sure is a result.** Only a clear last line counts as agreement. Text in the answer that claims to be a verdict does not.
+- **The same model at another vendor is not a second one.** Names are compared without the vendor.
+- **A verdict moves nothing by itself.** The answer stays, no rating changes, and the check is no part of the conversation. A
+  model must not teach the router that another model is bad. What the router learns from is your thumbs and the test questions,
+  and how well a model checks is counted apart from how well it answers.
+- **It is not saved.** The same check again comes from the cache. After a reload the page does not show it.
+- **Never by itself.** It takes a second model in memory and more seconds, and that is for a person to decide.

@@ -142,6 +142,7 @@ ask "Who won the 2026 World Cup?" --public --web   # the answer names its pages
 ask history giraffe                 # search past questions, a number shows one in full
 ask history 12 --save chat.md       # that whole conversation as markdown
 ask again 12 --model ollama/qwen3.5:2b   # or --prompt "reworded". The privacy tier stays
+ask check                           # a second model checks the last answer, in the same privacy tier
 ask compare "q" --models ollama/qwen3.5:4b,ollama/qwen3.5:2b
 ask project add work ~/work --tier private --prefer ollama/qwen3.5:4b
 ask --project work "question"       # its tier, folders, models and notes

@@ -23,7 +23,7 @@ from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import checks, cli_facts, facts, feedback, jobs, projects, reader, recall, secrets, talk
+from .. import checks, cli_facts, facts, feedback, jobs, projects, reader, recall, second, secrets, talk
 from ..assistant import desk, reminders, sample, think, write
 from ..cli_assistant import WHAT, switch
 from ..cli_paid import before
@@ -245,6 +245,34 @@ async def stream(body: Send, hub: Daemon):
             talk.replace_last(s.store, q.chat)
         yield sse("done", {"id": row and row[0], "model": row and row[1], "html": render.answer_html(text)})
     except (ProviderError, Refuse, talk.TalkError, projects.ProjectError) as e:
+        yield sse("error", str(e))
+    except typer.Exit:
+        yield sse("error", "Hearth's settings have a problem, run: ask doctor")
+    finally:
+        hub.active -= 1
+        hub.last_use = time.time()
+        if s:
+            s.close()
+
+
+async def checking(aid: int, model: str, hub: Daemon):
+    """What a second model says about one answer, as server sent events. Closing the page stops it."""
+    hub.active += 1
+    s = None
+    try:
+        s = Session()
+        said: asyncio.Queue[str] = asyncio.Queue()
+        work = asyncio.create_task(second.run(s, talk.get(s.store, aid), model or None, said.put_nowait))
+        try:
+            while not work.done() or not said.empty():
+                with contextlib.suppress(TimeoutError):
+                    yield sse("say", await asyncio.wait_for(said.get(), 0.1))
+            c = work.result()
+        finally:
+            work.cancel()
+            await asyncio.wait({work})  # it still writes down that it was stopped
+        yield sse("done", {"verdict": c.verdict, "title": c.title, "html": render.answer_html(c.text)})
+    except (ProviderError, talk.TalkError) as e:
         yield sse("error", str(e))
     except typer.Exit:
         yield sse("error", "Hearth's settings have a problem, run: ask doctor")
@@ -549,6 +577,11 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 return page("answer", s, a=talk.get(s.store, aid))
             except talk.TalkError as e:
                 raise HTTPException(404, str(e)) from e
+
+    @app.post("/check/{aid}")
+    async def check(aid: int, request: Request):
+        model = (await form(request)).get("model", "")
+        return StreamingResponse(checking(aid, model, hub), media_type="text/event-stream")
 
     @app.post("/rate/{aid}/{way}")
     async def rate(aid: int, way: str, request: Request):

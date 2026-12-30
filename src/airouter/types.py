@@ -26,14 +26,16 @@ class Request(BaseModel):
     prefer: list[str] = Field(default_factory=list)  # model ids a project prefers
     chat: str = ""  # groups the turns of one conversation
     cite: bool = False  # answer only from the context, and name the passages
+    check: str = ""  # an answer from another model. Judge it instead of answering
     untrusted: bool = False  # set when earlier turns carried file or pipe text
 
     @property
     def has_untrusted(self) -> bool:
-        return self.untrusted or bool(self.context)
+        return self.untrusted or bool(self.context or self.check)
 
     def chars(self) -> int:
-        return len(self.prompt) + len(self.context) + len(self.notes) + sum(len(h["content"]) for h in self.history)
+        said = len(self.prompt) + len(self.context) + len(self.notes) + len(self.check)
+        return said + sum(len(h["content"]) for h in self.history)
 
 
 OPENAI = "https://api.openai.com/v1"

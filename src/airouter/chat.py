@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import uuid
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import typer
 
 from . import facts, feedback
 from .cli import open_project, project_notes, tidy
+from .cli_quality import show_check
 from .fileguard import FileRefused
 from .policy.engine import check
 from .providers.base import ProviderError, user_text
@@ -27,6 +29,7 @@ HELP = """/file PATH   attach a file to your next message
 /up /down    rate the last answer
 /flag WHY    mark the last answer bad, for review with: ask flags
 /edit TEXT   ask your last question again, reworded
+/check [ID]  let a second model check the last answer, a certain model if you name one
 /again [ID]  answer your last question again, with another model if you name one
 /save FILE   write this conversation to a markdown file
 /model ID    pin a model, /model alone goes back to automatic
@@ -116,6 +119,16 @@ def chat(project: str = typer.Option(None, "--project")):
                     typer.echo(feedback.mark(s.store, cmd[1:], arg))
                 except feedback.NothingToMark as e:
                     typer.echo(str(e))
+                continue
+            if cmd == "/check":
+                row = s.store.db.execute("SELECT max(id) FROM answers WHERE chat=? AND replaced=0", (cid,)).fetchone()
+                if not row[0]:
+                    typer.echo(
+                        "There is no answer to check yet." if s.save else "History is off, so no answer was kept."
+                    )
+                    continue
+                with contextlib.suppress(typer.Exit, KeyboardInterrupt):  # what went wrong is said already
+                    show_check(s, row[0], arg or None, runner)
                 continue
             if cmd == "/save":
                 try:

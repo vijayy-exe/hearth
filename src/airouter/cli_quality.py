@@ -8,7 +8,7 @@ import time
 
 import typer
 
-from . import evals, feedback
+from . import evals, feedback, second, talk
 from .config import load_toml
 from .policy.engine import find_model
 from .providers.base import ProviderError
@@ -125,6 +125,25 @@ async def _answer(s: Session, req: Request, entry: ModelEntry) -> tuple[str, flo
             if not e.cooldown or attempt == 3:
                 raise
     raise ProviderError("rate limited")
+
+
+def show_check(s: Session, aid: int | None, model: str | None, runner: asyncio.Runner | None = None) -> None:
+    """Print what a second model says about a saved answer."""
+    try:
+        work = second.run(s, talk.get(s.store, aid), model, lambda m: typer.echo(f"{m}…", err=True))
+        c = runner.run(work) if runner else asyncio.run(work)
+    except (talk.TalkError, ProviderError) as e:
+        raise fail(str(e)) from e
+    typer.echo(clean(f"{c.text}\n\n{c.title}. A second opinion, not a proof."))
+
+
+@app.command()
+def check(
+    answer: int = typer.Argument(None, help="Answer number, the last one if left out"),
+    model: str = typer.Option(None, "--model", help="The model that checks. A paid one is charged to your account"),
+):
+    """Let a second model check an answer. It stays in the privacy tier of that answer."""
+    show_check(Session(), answer, model)
 
 
 @app.command("eval")

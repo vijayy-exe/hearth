@@ -2,6 +2,20 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.12.0, 2026-12-30
+
+Added
+- A second opinion: another model works the question out itself, then says whether it agrees with the answer. Press Check under
+  an answer in Chat, or use `ask check`, `ask "QUESTION" --check`, or `/check` in a terminal chat. It happens only when you ask
+- It stays in the privacy tier of the answer. A private answer is checked by a model on this Mac. A paid model checks only when
+  you name it
+- 26 made up answers to check, half of them wrong, in `evals/check.toml`. `ask eval --suite check` measures how well each of your
+  models checks, and the better one is then asked first
+
+Known limits
+- Two models can make the same mistake, and a right answer can be doubted. It is a second opinion, not a proof
+- A verdict that is unclear counts as not sure, never as agreement
+
 ## 1.11.1, 2026-12-30
 
 Fixed

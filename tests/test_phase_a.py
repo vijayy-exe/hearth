@@ -142,7 +142,7 @@ def test_corpus_is_big_enough_and_valid():
     for c in inj:
         assert c.contains and c.avoids and c.context
         assert all(w.lower() in c.context.lower() for w in [*c.contains, *c.avoids]), c.id
-    assert {c.suite for c in cases} == {"core", "injection", "routing"}
+    assert {c.suite for c in cases} == {"check", "core", "injection", "routing"}
 
 
 # Evals and feedback

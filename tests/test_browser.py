@@ -194,6 +194,13 @@ async def test_dashboard_in_a_real_browser(isolated, monkeypatch, tmp_path):
             await c.js("document.querySelector('.reply [data-do=why]').click()")
             await c.until("document.querySelector('#drawer table')")
             await c.shot("chat")
+            await c.js("document.querySelector('.reply [data-do=check]').click()")  # by the other model, only now
+            await c.until("document.querySelector('.checked[data-verdict]')")
+            assert await c.js("document.querySelector('.checked strong').textContent") == "qwen3.5:2b is not sure"
+            assert not await c.js("document.querySelector('.checked img')")
+            assert await c.js("document.querySelector('#stop').hidden && !document.querySelector('#send').hidden")
+            await c.js("document.querySelector('#drawer').hidden = true")
+            await c.shot("checked")
             await c.js("document.querySelector('.reply [data-do=up]').click()")
             await c.until("document.querySelector('.reply [data-do=up]').getAttribute('aria-pressed') === 'true'")
             await c.js(

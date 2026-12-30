@@ -10,6 +10,7 @@
   requires 30 days of data retention at Anthropic. xAI keeps questions and answers for 30 days and says it does not
   train on them without permission. Google says it does not use paid text to improve its products, but may use text sent
   with a key from a free project.
+- A check by a second model: the same as the question it checks. For a private answer nothing leaves this Mac.
 - Wikipedia, if you turn it on with `ask web on`: the words of a public question for which you chose it, and nothing else.
   Wikipedia also sees your IP address, as any website does. The audit log notes each time, without the question.
 - Mail, calendar and reminders: nothing. A draft you open and send goes out from your own mail app.

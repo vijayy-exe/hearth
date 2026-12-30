@@ -16,6 +16,8 @@ SUMMARY = re.compile(r"^\W*(please |can you |could you )?(summari[sz]e|tl;?dr|co
 
 def only_summarizes(req: Request) -> bool:
     """True for a short, plain summary request. Anything with a second step does not count."""
+    if req.check:
+        return False
     if req.task == "summary":
         return True
     p = req.prompt
@@ -24,6 +26,8 @@ def only_summarizes(req: Request) -> bool:
 
 def classify_task(req: Request) -> str:
     """Deterministic and fast. Explicit flag wins, then rules."""
+    if req.check:
+        return "check"
     if req.task:
         return req.task
     text = req.prompt + "\n" + req.context

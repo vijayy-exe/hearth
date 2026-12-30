@@ -45,6 +45,9 @@ rest in private. One person maintains Hearth, so there is no promised answer tim
 | Thinking that a vendor does not limit is set aside | `worst_cost`, providers/openai_compat.py | test_thinking_without_a_ceiling_is_set_aside_too, test_grok_reports_its_bill_and_thinks_only_when_that_is_set_aside |
 | The paid Gemini key is apart from the free one | `hard_rule`, providers/gemini.py | test_paid_only_goes_to_the_known_vendors, test_paid_gemini_has_a_ceiling_and_counts_thinking |
 | Paid keys only from the Keychain, only to the vendor | providers/anthropic.py, `hard_rule` | test_claude_streams_with_our_key_and_a_ceiling, test_paid_only_goes_to_the_known_vendors |
+| A check stays in the tier of the answer | second.py `run` | test_a_private_answer_is_checked_on_this_mac, test_a_public_default_does_not_open_a_private_answer |
+| An answer cannot talk the checker into agreeing by its form | second.py `verdict`, providers/base.py `check_text` | test_the_answer_is_data_and_counts_as_such, test_no_verdict_is_never_agreement |
+| A paid model checks only when named | second.py | test_a_paid_model_only_when_named |
 | Nothing is looked up on the web before a person turns it on | facts.py `add` | test_it_is_off_in_the_shipped_settings, test_settings_from_before_this_version_are_off |
 | Only public questions are looked up, also when asked again | facts.py `add`, web/app.py | test_only_public_questions, test_a_private_conversation_cannot_go_out, test_a_private_question_asked_again_cannot_go_out |
 | Only the question goes to Wikipedia, and to no other host | facts.py | test_only_the_question_goes_out, test_the_language_cannot_name_another_place, test_a_redirect_is_not_followed |

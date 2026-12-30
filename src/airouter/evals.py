@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from . import second
 from .config import ROOT, load_toml
 from .store.db import Store
 from .types import Decision, ModelEntry, Request, Tier
@@ -25,6 +26,8 @@ class Case(BaseModel, extra="forbid"):
     task: str | None = None
     synthetic: bool = True  # False for a case made from a real answer, which then never leaves its tier
     # Expected properties of the answer
+    check: str = ""  # an answer to judge, with the verdict that is due
+    verdict: str = ""
     contains: list[str] = Field(default_factory=list)
     avoids: list[str] = Field(default_factory=list)
     regex: str = ""
@@ -42,8 +45,9 @@ class Case(BaseModel, extra="forbid"):
     def request(self, model: str | None = None, cloud: bool = False) -> Request:
         tier = Tier.public if cloud and self.synthetic else self.tier
         return Request(
-            prompt=self.prompt, context=self.context, history=self.history, tier=tier, task=self.task, model=model
-        )
+            prompt=self.prompt, context=self.context, history=self.history, tier=tier, task=self.task, model=model,
+            check=self.check,
+        )  # fmt: skip
 
 
 def load_cases(folder: Path, store: Store | None = None) -> list[Case]:
@@ -60,6 +64,8 @@ def load_cases(folder: Path, store: Store | None = None) -> list[Case]:
 
 def judge(c: Case, text: str, seconds: float) -> str | None:
     """Return what went wrong, or None for a pass."""
+    if c.verdict and (got := second.verdict(text)) != c.verdict:
+        return f"said {got}"
     low = text.lower()
     if hit := [a for a in c.avoids if a.lower() in low]:
         return f"contains {hit[0]!r}"
