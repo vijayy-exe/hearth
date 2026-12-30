@@ -38,7 +38,7 @@ billing rules and approvals stay above all four, and no model gets tools.
 3. **Files as people have them.** PDFs, scans and screenshots, read on this Mac with what macOS already has.
    Built in 1.10.0
 4. **Facts from the web, only for public questions.** Off until a person turns it on, since it sends the question to one
-   more place. Pages count as untrusted text, and every fact names its page
+   more place. Pages count as untrusted text, and every fact names its page. Built in 1.11.0
 5. **Better answers.** A second model checks the first on request, a larger set of test questions, and routing that learns from them
 6. **Always at hand.** A shortcut from any app and a menu bar item. It needs a macOS permission, so it asks first
 

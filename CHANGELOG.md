@@ -2,6 +2,24 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.11.0, 2026-12-30
+
+Added
+- Facts from Wikipedia for public questions. Off until you run `ask web on` or turn it on in Settings. Then use
+  `ask "QUESTION" --public --web`, `/web QUESTION` in a public terminal chat, or Wikipedia under Sources in Chat. The answer
+  names its pages and links to them. No account or key is needed
+- It is used only when you choose it for a question. Only that question goes out. Private and internal questions are refused,
+  and so is a question with a password or key anywhere in it
+
+Fixed
+- On the dashboard, asking a public question again could have been combined with your mail or files by a changed request. The
+  page itself never sent that. The tier of the first question is now checked too
+
+Known limits
+- Tables and fact boxes on a Wikipedia page are not read, only its text
+- Only the question is searched for, so a follow up such as "and how old is it?" has to name what it is about
+- Wikipedia allows about 10 requests a minute to a program that does not say who runs it, and a question needs one or two
+
 ## 1.10.0, 2026-12-30
 
 Added

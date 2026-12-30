@@ -19,10 +19,12 @@ Project: Hearth (folder `ai-router`, package `airouter`), CLI `ask`. Read `docs/
 8. The assistant only reads Mail, Calendar and Reminders, after a person connects it. `helper.js` never sends, changes or
    deletes, and never uses the network. `gmail.py` runs only after `ask gmail on`, connects to imap.gmail.com and nothing
    else, and uses only commands that read. What they read is private, stays in `desk.db`, and is never backed up or logged.
-9. Model IDs and free limits change. Verify against vendor consoles and `ollama list`; never invent IDs.
+9. `facts.py` connects to one language of wikipedia.org and nothing else, only after `ask web on`, only for a question that is
+   public and for which a person chose it, and sends the words of that question alone. Never use it by itself.
+10. Model IDs and free limits change. Verify against vendor consoles and `ollama list`; never invent IDs.
 
 ## Status
-All phases of `docs/ROADMAP_V1_1.md` are built, then paid models and the assistant (1.2.0). `docs/ROADMAP_V2.md` is next, phase 1 is built. The license is MIT. `config/` holds shipped defaults: never put
+All phases of `docs/ROADMAP_V1_1.md` are built, then paid models and the assistant (1.2.0). `docs/ROADMAP_V2.md` is next, phases 1 to 4 are built. The license is MIT. `config/` holds shipped defaults: never put
 personal dates, keys or enabled cloud models there. The account holder's settings are in `~/.config/hearth`. Tests: `make check`,
 and `uv run pytest -m live` with Ollama running. Add a test for every rule above before changing related code.
 

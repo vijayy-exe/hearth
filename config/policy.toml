@@ -19,6 +19,10 @@ mail_days = 14                    # how much recent mail to keep a copy of
 refresh_minutes = 15              # while Hearth is in use
 brief_at = "08:00"                # when to say that the daily brief is ready, blank for never
 
+[web]                             # turn on with: ask web on
+enabled = false                   # true lets a public question look up facts on Wikipedia, only when you ask for it
+language = "en"                   # which Wikipedia, for example de, fr, ta or simple
+
 [files]
 max_bytes = 1000000
 blocked = []                      # extra blocked paths, added to the built in list in fileguard.py

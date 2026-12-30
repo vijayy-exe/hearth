@@ -23,7 +23,7 @@ from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import checks, feedback, jobs, projects, reader, recall, secrets, talk
+from .. import checks, cli_facts, facts, feedback, jobs, projects, reader, recall, secrets, talk
 from ..assistant import desk, reminders, sample, think, write
 from ..cli_assistant import WHAT, switch
 from ..cli_paid import before
@@ -204,8 +204,11 @@ async def stream(body: Send, hub: Daemon):
     try:
         s = Session()
         q, sources = build(s, body)
-        if body.folder:
-            if body.tier != Tier.private:
+        links: list[facts.Page] = []
+        if body.folder == facts.WEB:
+            q, links = await facts.add(s, q)
+        elif body.folder:
+            if Tier.private != body.tier or Tier.private != q.tier:  # a repeated question keeps the tier it had
                 raise Refuse("questions about your files, mail and calendar are always private")
             mine = body.folder in (DESK, ALL)
             if mine:
@@ -225,7 +228,7 @@ async def stream(body: Send, hub: Daemon):
                 }
             )
             sources += dict.fromkeys(place(path, line) for path, line, _ in hits)
-        yield sse("start", {"sources": sources})
+        yield sse("start", {"sources": sources, "links": [{"name": p.name, "url": p.url} for p in links]})
         before = s.store.db.execute("SELECT coalesce(max(id),0) FROM answers").fetchone()[0]
         says: list[str] = []
         text = ""
@@ -479,6 +482,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 recent=recent,
                 folders=folders,
                 desk=desk.path().exists(),
+                web=facts.enabled(s),
                 projects=projects.every(s.store),
                 models=[m for m in s.allow if m.enabled],
                 spent=s.store.spent(),
@@ -784,6 +788,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 folder=find_config_dir(),
                 encrypted=bool(s.db_key),
                 a=desk.settings(s),
+                web=facts.settings(s),
                 backups=s.backup_dir,
             )
 
@@ -816,6 +821,17 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
         with opened() as s:
             s.store.audit("settings changed in the dashboard")
         return back("/settings", "Saved.")
+
+    @app.post("/settings/web/{action}")
+    async def web_facts(action: str):
+        if action not in ("on", "off"):
+            raise HTTPException(404)
+        with opened() as s:
+            try:
+                cli_facts.switch(s, action == "on")
+            except (ValueError, OSError) as e:
+                return back("/settings", str(e))
+        return back("/settings", f"Facts from the web are {action}.")
 
     @app.post("/settings/{action}")
     async def do(action: str):

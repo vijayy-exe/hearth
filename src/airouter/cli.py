@@ -10,7 +10,7 @@ from pathlib import Path
 
 import typer
 
-from . import checks, projects, recall
+from . import checks, facts, projects, recall
 from . import jobs as jobq
 from .config import find_config_dir
 from .fileguard import FileRefused, read_text
@@ -68,6 +68,7 @@ def ask(
     think: bool = typer.Option(False, "--think", help="Let the model reason first (slower)"),
     notes: bool = typer.Option(False, "--notes", help="Include your saved notes"),
     project: str = typer.Option(None, "--project", help="Use a project's tier, folders, models and notes"),
+    web: bool = typer.Option(False, "--web", help="Look up facts on Wikipedia first, with --public. See: ask web"),
     bg: bool = typer.Option(False, "--bg", help="Queue it and return at once"),
     no_cache: bool = typer.Option(False, "--no-cache"),
     why: bool = typer.Option(False, "--why", help="Show the routing decision, call nothing"),
@@ -102,6 +103,12 @@ def ask(
     if why:
         typer.echo(decide(req, s.allow, s.max_age, s.store, s.default, s.cloud_first).model_dump_json(indent=2))
         return
+    pages: list[facts.Page] = []
+    if web:
+        try:
+            req, pages = asyncio.run(facts.add(s, req))
+        except ProviderError as e:
+            raise fail(str(e)) from e
     if bg:
         jid = jobq.enqueue(s.store, req)
         jobq.spawn_worker()
@@ -111,6 +118,8 @@ def ask(
         typer.echo(notice, err=True)
     try:
         asyncio.run(s.show(req, not no_cache))
+        if pages:
+            typer.echo("\nSources:\n" + "\n".join(p.url for p in pages))
     except ProviderError as e:
         raise fail(str(e)) from e
     finally:
@@ -463,7 +472,7 @@ def config():
     typer.echo(find_config_dir())
 
 
-from . import chat, cli_assistant, cli_data, cli_paid, cli_quality, cli_service, cli_setup, cli_talk  # noqa: F401  registers the remaining commands
+from . import chat, cli_assistant, cli_data, cli_facts, cli_paid, cli_quality, cli_service, cli_setup, cli_talk  # noqa: F401  registers the remaining commands
 
 
 def route_args(args: list[str], interactive: bool) -> list[str]:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import typer
 
-from . import feedback
+from . import facts, feedback
 from .cli import open_project, project_notes, tidy
 from .fileguard import FileRefused
 from .policy.engine import check
@@ -23,6 +23,7 @@ HELP = """/file PATH   attach a file to your next message
 /internal    new conversation, this Mac or checked no train providers
 /private     new conversation, this Mac only
 /long TEXT   ask about attached files that are too long to read at once
+/web TEXT    ask with facts from Wikipedia, in a public conversation, once ask web on was run
 /up /down    rate the last answer
 /flag WHY    mark the last answer bad, for review with: ask flags
 /edit TEXT   ask your last question again, reworded
@@ -129,9 +130,10 @@ def chat(project: str = typer.Option(None, "--project")):
                     continue
                 req = last.model_copy(update={"prompt": arg} if cmd == "/edit" else {"model": arg or model})
             long = cmd == "/long" and bool(arg)
-            if long:
+            web = cmd == "/web" and bool(arg)
+            if long or web:
                 line = arg
-            if not redo and not long and cmd.startswith("/") and "/" not in cmd[1:]:
+            if not redo and not long and not web and cmd.startswith("/") and "/" not in cmd[1:]:
                 typer.echo(HELP)
                 continue
             if not redo:
@@ -149,7 +151,10 @@ def chat(project: str = typer.Option(None, "--project")):
                     untrusted=untrusted,
                     chat=cid,
                 )
+            pages: list[facts.Page] = []
             try:
+                if web:
+                    req, pages = runner.run(facts.add(s, req))
                 answer = runner.run(s.show(req, not redo))
             except ProviderError as e:
                 typer.echo(f"\nerror: {clean(str(e))}\n")
@@ -157,7 +162,7 @@ def chat(project: str = typer.Option(None, "--project")):
             except KeyboardInterrupt:
                 typer.echo("\nstopped\n")
                 continue
-            print()
+            print("".join(f"{p.url}\n" for p in pages))
             if redo:
                 replace_last(s.store, cid)
             last = req

@@ -109,6 +109,13 @@ def check_policy(pol: dict) -> dict:
     at = pol.setdefault("assistant", {}).get("brief_at", "")
     if not isinstance(at, str) or not re.fullmatch(r"((?:[01]\d|2[0-3]):[0-5]\d)?", at):
         raise ValueError("policy.toml: assistant.brief_at must look like 08:00, or be empty")
+    web = pol.get("web", {})
+    real = isinstance(web, dict) and isinstance(web.get("enabled", False), bool)
+    if not real:
+        raise ValueError("policy.toml: web.enabled must be true or false")
+    # It becomes part of an address, so nothing but the name of a language may stand there.
+    if not re.fullmatch(r"simple|[a-z]{2,3}(-[a-z]{2,12}){0,2}", str(web.get("language", "en"))):
+        raise ValueError("policy.toml: web.language must be a language such as en, de or ta")
     limit = pol.setdefault("paid", {}).get("monthly_limit", 0)
     if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not math.isfinite(limit) or limit < 0:
         raise ValueError("policy.toml: paid.monthly_limit must be a number of US dollars, 0 or more")

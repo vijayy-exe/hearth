@@ -137,6 +137,8 @@ ask doctor                          # what works and what does not
 ```bash
 ask find budget tomorrow            # search chats, mail, calendar, reminders, notes and files
 ask find "what does Priya need" --ask   # a model on this Mac answers from what is found
+ask web on                          # let public questions look up facts on Wikipedia, off until then
+ask "Who won the 2026 World Cup?" --public --web   # the answer names its pages
 ask history giraffe                 # search past questions, a number shows one in full
 ask history 12 --save chat.md       # that whole conversation as markdown
 ask again 12 --model ollama/qwen3.5:2b   # or --prompt "reworded". The privacy tier stays

@@ -211,3 +211,19 @@ Hearth's own part was 13 to 38 ms to start, 23 ms for the Keychain and 0.1 ms to
 - **Limits:** 25 MB, 500 pages, and a minute for scanned pages. The text itself says how many pages were not read.
 - **An index leaves pictures out unless asked,** since each takes about half a second and most photos hold no text.
 - **The page gets the text back before you send.** You see that it was read, and nothing is kept until you ask.
+
+# Version 1.11 decisions, 2026-12-30
+- **Wikipedia and no general search.** It is free, needs no account or key, and names its sources. General search services need an
+  account, a key or a card, or forbid programs. The cost is that news and small subjects are often missing.
+- **Chosen for each question, never automatic.** Even when it is on, a public question goes there only with `--web` or the choice
+  under Sources. A lookup sends the question to one more place, and that is for a person to decide.
+- **The model does not search.** Code sends the question and picks the text, so no page and no model can cause a second search.
+- **The program does not name itself.** Wikimedia asks programs for a contact and allows 200 requests a minute to those that give
+  one, 10 to others (read 2026-12-30). A contact would tell Wikimedia that somebody uses Hearth. Hearth needs one or two a question.
+- **Sentences are picked by their rare words.** The first try cut introductions at the end, and lost the answer to 2 of 5 questions
+  though both pages held it.
+- **Measured with real pages,** one run each, one free cloud model. Eleven general questions: 6 right
+  without Wikipedia, 11 with it. Without it the model named a wrong World Cup winner and a former prime minister. The picking was
+  tuned on the same questions, so expect less on others. A lookup took 0.6 to 1.6 s.
+- **The text is data.** It goes to a model as one JSON string like a file does, only to models that passed the injection evals, and
+  square brackets in it are changed, since those name a source.

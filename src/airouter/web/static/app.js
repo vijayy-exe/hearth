@@ -154,6 +154,9 @@ if (chat) {
     if (pick.kind && pick.kind !== "mac" && tier.value === "private")
       note = "This model is not on this Mac, so it cannot see private questions. " + (chat.locked ? "Start a new chat with the public tier to use it." : "Choose the public tier to use it.");
     else if (pick.note) note = "Goes to the model's vendor. " + pick.note;
+    if (form.elements.folder.value === "@web")
+      note = tier.value === "public" ? note + " The words of this question also go to Wikipedia."
+        : "Only a public question can use Wikipedia. " + (chat.locked ? "Start a new chat for it." : "Choose the public tier for it.");
     $("#tier-note").textContent = note;
     tier.disabled = chat.locked;
   };
@@ -168,6 +171,10 @@ if (chat) {
   };
   prompt.addEventListener("input", warm);
   tier.onchange = $("#model").onchange = () => { showTier(); warm(); };
+  form.elements.folder.addEventListener("change", (e) => {
+    if (e.target.value === "@web" && !chat.locked) tier.value = "public";
+    showTier(); warm();
+  });
   $("#project")?.addEventListener("change", (e) => {
     const t = e.target.selectedOptions[0].dataset.tier;
     if (t && !chat.locked) { tier.value = t; showTier(); }
@@ -238,14 +245,14 @@ if (chat) {
     article.setAttribute("aria-busy", "true");
     chat.stop = new AbortController();
     $("#send").hidden = true; $("#stop").hidden = false;
-    let text = "", sources = [], ok = false;
+    let text = "", sources = [], links = [], ok = false;
     const say = (t) => { const p = el("p", "error", t); if (text) article.append(p); else article.replaceChildren(p); };
     try {
       const res = await post("/chat/send", JSON.stringify(body), "application/json", chat.stop.signal);
       if (!res.ok) throw new Error(await res.text());
       for await (const [kind, data] of events(res)) {
         const low = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-        if (kind === "start") sources = data.sources;
+        if (kind === "start") { sources = data.sources; links = data.links; }
         else if (kind === "say" && !text) out.textContent = data + "…";
         else if (kind === "chunk") { text += data; out.textContent = text; }
         else if (kind === "error") say(data);
@@ -253,7 +260,16 @@ if (chat) {
           ok = true;
           out.classList.remove("streaming");
           out.innerHTML = data.html; // made by the server from escaped text, without links, images or HTML
-          if (sources.length) article.append(el("p", "sources", "Sources: " + sources.join(", ")));
+          if (sources.length || links.length) {
+            const p = el("p", "sources", "Sources: " + sources.join(", "));
+            links.forEach((x, i) => {
+              if (i || sources.length) p.append(", ");
+              const a = el("a", "", x.name);
+              if (/^https:\/\/[a-z-]+\.wikipedia\.org\/wiki\//.test(x.url)) { a.href = x.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+              p.append(a);
+            });
+            article.append(p);
+          }
           if (data.id) {
             const t = $("#tools").content.cloneNode(true);
             $(".tools", t).dataset.id = data.id;

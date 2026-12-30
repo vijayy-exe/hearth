@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from airouter import config, daemon, secrets
+from airouter import config, daemon, facts, secrets
 from airouter.types import Usage
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -137,6 +137,14 @@ async def test_dashboard_in_a_real_browser(isolated, monkeypatch, tmp_path):
             await asyncio.sleep(0.02)
         yield Usage(tokens_in=9, tokens_out=9)
 
+    async def add(s, req):  # Wikipedia is tested in test_facts.py
+        assert facts.enabled(s) and req.tier == "public"
+        return req, [
+            facts.Page("Wikipedia: Sky <b>", "https://en.wikipedia.org/wiki/Sky"),
+            facts.Page("Bad", "javascript:1"),
+        ]
+
+    monkeypatch.setattr(facts, "add", add)
     monkeypatch.setattr("airouter.session.OllamaProvider.installed", installed)
     monkeypatch.setattr("airouter.session.OllamaProvider.stream", stream)
     import socket
@@ -220,6 +228,34 @@ async def test_dashboard_in_a_real_browser(isolated, monkeypatch, tmp_path):
             await c.js("document.querySelector('#ask-all').click()")
             await c.until("document.querySelector('#prompt')?.value === 'spring budg'")
             assert await c.js("document.querySelector('[name=folder]').value") == "@all"
+            await c.go(base)
+            assert not await c.js("document.querySelector('[name=folder] [value=\"@web\"]')")  # off until turned on
+            await c.go(f"{base}/settings")
+            await c.js("window.confirm = () => true; document.querySelector('[hx-post=\"/settings/web/on\"]').click()")
+            await c.until("document.querySelector('[hx-post=\"/settings/web/off\"]')")
+            await c.js("document.querySelector('[hx-post=\"/settings/web/off\"]').scrollIntoView()")
+            await c.shot("settings-web")
+            await c.go(base)
+            await c.until("document.querySelector('#prompt')")
+            await c.js(
+                "const f=document.querySelector('[name=folder]'); f.value='@web'; f.dispatchEvent(new Event('change', {bubbles: true}))"
+            )
+            assert await c.js("document.querySelector('#tier').value") == "public"
+            assert "also go to Wikipedia" in await c.js("document.querySelector('#tier-note').textContent")
+            await c.shot("web-chosen")
+            await c.js(
+                "document.querySelector('#prompt').value='why is the sky blue'; document.querySelector('#ask').requestSubmit()"
+            )
+            await c.until("document.querySelector('.reply .sources a')")
+            assert await c.js("document.querySelector('.sources').textContent") == "Sources: Wikipedia: Sky <b>, Bad"
+            assert await c.js("[...document.querySelectorAll('.sources a')].map((a) => [a.href, a.rel, a.target])") == [
+                ["https://en.wikipedia.org/wiki/Sky", "noopener noreferrer", "_blank"],
+                ["", "", ""],
+            ]
+            assert "also go to Wikipedia" in await c.js(
+                "document.querySelector('#tier-note').textContent"
+            )  # still chosen
+            await c.shot("web-answer")
             await c.go(f"{base}/models")
             await c.js(
                 "window.confirm = () => true; document.querySelector('form[hx-post=\"/models/disable\"] button').click()"
