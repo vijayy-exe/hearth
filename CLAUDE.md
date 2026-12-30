@@ -23,10 +23,12 @@ Project: Hearth (folder `ai-router`, package `airouter`), CLI `ask`. Read `docs/
    public and for which a person chose it, and sends the words of that question alone. Never use it by itself.
 10. `second.py` checks an answer only when a person asks, in the tier of that answer, and changes no answer and no rating.
     A verdict that is unclear is "not sure", never an agreement.
-11. Model IDs and free limits change. Verify against vendor consoles and `ollama list`; never invent IDs.
+11. `menubar.swift` registers one key and never watches the keyboard, other apps, the screen or the clipboard. It asks macOS for no
+    permission, shows only Hearth's own page, and starts only Hearth's own command.
+12. Model IDs and free limits change. Verify against vendor consoles and `ollama list`; never invent IDs.
 
 ## Status
-All phases of `docs/ROADMAP_V1_1.md` are built, then paid models and the assistant (1.2.0). `docs/ROADMAP_V2.md` is next, phases 1 to 5 are built. The license is MIT. `config/` holds shipped defaults: never put
+All phases of `docs/ROADMAP_V1_1.md` are built, then paid models and the assistant (1.2.0). `docs/ROADMAP_V2.md` is next, all six phases are built. The license is MIT. `config/` holds shipped defaults: never put
 personal dates, keys or enabled cloud models there. The account holder's settings are in `~/.config/hearth`. Tests: `make check`,
 and `uv run pytest -m live` with Ollama running. Add a test for every rule above before changing related code.
 

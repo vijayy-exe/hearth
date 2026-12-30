@@ -244,3 +244,17 @@ Hearth's own part was 13 to 38 ms to start, 23 ms for the Keychain and 0.1 ms to
   and how well a model checks is counted apart from how well it answers.
 - **It is not saved.** The same check again comes from the cache. After a reload the page does not show it.
 - **Never by itself.** It takes a second model in memory and more seconds, and that is for a person to decide.
+
+# Version 1.13 decisions, 2026-12-30
+- **An old call instead of a permission.** The usual ways to notice a key in other apps need the Accessibility or Input Monitoring
+  permission, and then see every key. `RegisterEventHotKey` reports one combination and nothing else, and needs no permission.
+- **So it cannot read what you have selected.** That would need the Accessibility permission. Copy and paste works.
+- **A small app, compiled on this Mac.** Apple's own script tools cannot receive this event in a simple way, and a finished
+  program in the repository could not be read before it runs. The cost is that Apple's command line tools must be there.
+- **It shows the page Hearth already has.** Every check of the dashboard counts here too, and there is no second chat to maintain.
+  Its sign in is in memory only. A link to a website opens in your browser, and only when you click it.
+- **Control, Command and H by default.** Option with a letter types characters, Command with a letter belongs to the app you are
+  in, and Command Space is Spotlight. Those are refused.
+- **A hidden page is let go after ten minutes,** so Hearth can go to sleep and the memory is free again.
+- **Measured on this 8 GB Mac,** one run each: about 50 MB and no processor time while it waits, about 185 MB with the page
+  open. From the key to typing: 0.4 s while Hearth runs, 1.1 s when it was asleep, 1 ms when the page is still there.

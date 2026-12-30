@@ -2,6 +2,19 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.13.0, 2026-12-30
+
+Added
+- A shortcut that opens Hearth from any app, and a menu bar item. Off until you run `ask menu on`. Control, Command and H then
+  open a small window with the chat. Return sends, Esc closes, and the app you were in has the focus again
+- Another key: `ask menu on --key option+space`. Keys that other apps need, such as Command C, are refused
+- It needs no permission. macOS tells it about that one key only, never what you type elsewhere
+- `ask menu off` leaves nothing behind, and `ask uninstall` removes it too
+
+Known limits
+- It is compiled on your Mac, so it needs Apple's free command line tools. `ask menu on` says so if they are missing
+- Letters are taken by their place on a US keyboard
+
 ## 1.12.0, 2026-12-30
 
 Added

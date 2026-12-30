@@ -5,11 +5,12 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import sys
 import time
 
 from pydantic import BaseModel
 
-from . import client, jobs, secrets
+from . import client, jobs, menubar, secrets
 from .assistant import desk
 from .config import db_path
 from .policy.engine import check
@@ -107,6 +108,9 @@ async def run_all(s: Session, daemon: bool = True) -> list[Check]:
             add("daemon", True, f"running, pid {h['pid']}, dashboard {h.get('dashboard', 'off')}")
         except client.Unavailable as e:
             add("daemon", None, f"{e}, questions are answered in the terminal process")
+    if on := menubar.installed():
+        old = menubar.built() != menubar.version() or on[4] != sys.executable
+        add("menu bar", not old, f"on, {on[3]}", "it is from another version, run: ask menu on")
     if desk.settings(s)["enabled"]:
         d = desk.Desk(s)
         bad = d.get("problems", {})

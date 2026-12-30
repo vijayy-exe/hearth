@@ -17,8 +17,8 @@ from urllib.parse import unquote, urlparse
 
 import typer
 
+from . import cli_menu, config, menubar, migrate, secrets
 from . import cli_service as service
-from . import config, migrate, secrets
 from .assistant import gmail
 from .config import data_dir, find_config_dir, load_allowlist, load_toml, set_fields
 from .policy.engine import find_model
@@ -242,6 +242,8 @@ def update(
     if r.returncode:
         raise fail("the install failed, the message above says why")
     typer.echo("Updated. Run ask init to add new settings, and see CHANGELOG.md for what changed")
+    if menubar.installed():
+        typer.echo("For the menu bar item of this version: ask menu on")
 
 
 def uv() -> str:
@@ -257,7 +259,8 @@ def uninstall():
         raise fail("nothing changed")
     folder = data_dir()
     service.stop()
-    say(True, "login item removed" if service.remove_agent() else "there was no login item")
+    found = [service.remove_agent(), cli_menu.remove()]
+    say(True, "login item removed" if any(found) else "there was no login item")
     if confirm(f"Delete for ever: all questions, answers, notes, backups and logs in {folder}. This cannot be undone."):
         upkeep.wipe(folder)
         for name in ("backups", "logs"):

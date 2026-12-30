@@ -326,11 +326,11 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
         return PlainTextResponse("Hearth's settings have a problem. In a terminal, run: ask doctor", 500)
 
     @app.get("/login")
-    async def login(code: str = ""):
+    async def login(code: str = "", go: str = ""):
         if not auth.redeem(code):
             return PlainTextResponse("This link was used or is too old. In a terminal, run: ask dashboard", 401)
         auth.logins.times.clear()
-        r = RedirectResponse("/today", 303)
+        r = RedirectResponse("/quick" if go == "quick" else "/today", 303)
         r.set_cookie(COOKIE, auth.token, max_age=30 * 86400, httponly=True, samesite="strict", path="/")
         return r
 
@@ -475,8 +475,16 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
 
     # Chat
 
+    @app.get("/quick")
+    async def quick(c: str = ""):
+        """The chat alone, for the window that the shortcut opens."""
+        return await chat(c, True)
+
     @app.get("/")
-    async def chat(c: str = ""):
+    async def full(c: str = ""):
+        return await chat(c, False)
+
+    async def chat(c: str, quick: bool):
         with opened() as s:
             turns = []
             if c:
@@ -515,6 +523,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 models=[m for m in s.allow if m.enabled],
                 spent=s.store.spent(),
                 saving=s.save,
+                quick=quick,
             )
 
     @app.post("/chat/send")

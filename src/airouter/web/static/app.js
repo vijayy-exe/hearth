@@ -127,6 +127,8 @@ document.addEventListener("keydown", (e) => {
   const typing = e.target.matches("input, textarea, select");
   if (e.key === "Escape") {
     if (chat?.stop) chat.stop.abort();
+    else if (document.body.classList.contains("quick") && $("#drawer")?.hidden && !document.querySelector("dialog[open]"))
+      return window.webkit?.messageHandlers?.hearth?.postMessage("hide");
     else if ($("#drawer")) $("#drawer").hidden = true;
     if (typing) e.target.blur();
     return;
@@ -304,11 +306,16 @@ if (chat) {
     const body = { chat: chat.id, prompt: text, tier: tier.value, model: f.get("model") || null, think: f.has("think"), long: f.has("long"),
       files, folder: f.get("folder") || "", project: f.get("project") || "" };
     if (await answer(body, reply)) {
-      if (!chat.locked) { chat.locked = true; showTier(); history.replaceState(null, "", "/?c=" + chat.id); }
+      if (!chat.locked) { chat.locked = true; showTier(); history.replaceState(null, "", location.pathname + "?c=" + chat.id); }
     } else { prompt.value = prompt.value || text; if (files.length) { chat.files = files; showFiles(); } }
     prompt.focus();
   };
-  prompt.onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) form.requestSubmit(); };
+  const quick = document.body.classList.contains("quick"); // the window of the shortcut, where Return sends
+  prompt.onkeydown = (e) => {
+    if (e.key !== "Enter" || e.isComposing || !(e.metaKey || e.ctrlKey || (quick && !e.shiftKey))) return;
+    e.preventDefault(); form.requestSubmit();
+  };
+  if (quick) prompt.placeholder = "Ask Hearth. Return sends, Shift Return starts a new line, Esc closes";
   $("#stop").onclick = () => chat.stop?.abort();
 
   box.onclick = async (e) => {

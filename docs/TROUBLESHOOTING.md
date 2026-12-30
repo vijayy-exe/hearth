@@ -10,6 +10,7 @@ Run `ask doctor` first. It names each problem and the command that fixes it. Thi
 | **embedding model** | `ollama pull nomic-embed-text`. Until then search uses keywords only |
 | a cloud model | The key is missing, or the billing check is overdue. `ask billing confirm` after you looked |
 | **disk space** | Less than 5 GB free. Models and swap need room |
+| **menu bar** | Hearth was updated or moved since. `ask menu on` makes the app again and keeps your key |
 | **database** | The file is damaged. `ask backup restore` puts back the newest daily copy |
 | **audit log** | An entry was changed or removed. Compare with a backup before you trust it |
 | **encryption** | A note, not a problem. `ask encrypt` turns it on |
@@ -39,4 +40,6 @@ Run `ask doctor` first. It names each problem and the command that fixes it. Thi
 - **Answers are slow.** Another model may be loading. `ollama ps` shows what is in memory. Long text is slow on 8 GB.
 - **"stopped at the length limit".** Answers end at 4096 tokens. Ask it to continue.
 - **macOS asks about the Keychain.** Hearth reads its own items named `ai-router`. That name is older than Hearth.
+- **The shortcut does nothing.** The menu of the menu bar item says if another app has that key. Choose one with
+  `ask menu on --key option+space`. After an update of Hearth, run `ask menu on` once more.
 - **An update broke something.** `ask backup restore`, then install the older version with `ask update FILE`.

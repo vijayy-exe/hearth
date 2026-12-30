@@ -104,10 +104,16 @@ def install_agent() -> None:
     """Write the agent and load it. Running it again replaces the old one."""
     secrets.ensure_secret(daemon.TOKEN)
     stop()
-    path = agent_path()
+    load_agent(agent_path(), daemon.plist(daemon.dashboard_port(Session().policy)))
+
+
+def load_agent(path: Path, plist: dict) -> None:
+    """Add a login item and start it. An older one with that name is replaced."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(plistlib.dumps(daemon.plist(daemon.dashboard_port(Session().policy))))
-    launchctl("bootout", f"gui/{os.getuid()}/{daemon.LABEL}")
+    path.unlink(missing_ok=True)
+    path.touch(0o600)
+    path.write_bytes(plistlib.dumps(plist))
+    launchctl("bootout", f"gui/{os.getuid()}/{plist['Label']}")
     for _ in range(20):  # launchd needs a moment to forget the old one
         r = launchctl("bootstrap", f"gui/{os.getuid()}", str(path))
         if r.returncode == 0:
@@ -117,10 +123,15 @@ def install_agent() -> None:
     raise RuntimeError(f"launchd refused the agent: {r.stderr.strip()}")
 
 
+def unload_agent(path: Path) -> bool:
+    launchctl("bootout", f"gui/{os.getuid()}/{path.stem}")
+    found = path.exists()
+    path.unlink(missing_ok=True)
+    return found
+
+
 def remove_agent() -> bool:
-    launchctl("bootout", f"gui/{os.getuid()}/{daemon.LABEL}")
-    found = agent_path().exists()
-    agent_path().unlink(missing_ok=True)
+    found = unload_agent(agent_path())
     daemon.socket_path().unlink(missing_ok=True)
     return found
 

@@ -73,6 +73,9 @@ rest in private. One person maintains Hearth, so there is no promised answer tim
 | Project notes stay in their tier | projects.py | test_project_notes_never_go_to_a_more_exposed_tier |
 | Asking again cannot change the tier | talk.py | test_again_keeps_the_tier |
 | Delegate approval covers the commit | tools/delegate.py | test_delegate_approval_covers_the_commit_and_times_out |
+| The menu bar app sees one key only and has no permission | menubar.swift `listen`, menubar.py `build` | test_the_app_can_not_watch_keys_or_other_apps, test_the_app_compiles_and_starts_nothing_by_itself |
+| Its window opens nothing but Hearth's page | menubar.swift `decidePolicyFor` | test_the_app_compiles_and_starts_nothing_by_itself, test_a_login_link_leads_only_to_pages_of_hearth |
+| Its login item needs a yes and holds no secret | cli_menu.py, menubar.py `plist` | test_nothing_happens_without_a_yes, test_the_login_item_holds_no_secret |
 | Dashboard only on 127.0.0.1, exact Host | daemon.py `web`, web/guard.py | test_dashboard_listens_on_loopback_only, test_host_is_exact |
 | Every page needs the session cookie | web/guard.py | test_every_page_needs_the_session |
 | Every change needs CSRF token and Origin | web/guard.py | test_every_change_needs_csrf_and_origin, test_other_sites_and_methods_are_refused |

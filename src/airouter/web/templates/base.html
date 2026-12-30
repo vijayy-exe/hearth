@@ -13,7 +13,7 @@
 <script src="/static/vendor/htmx.min.js?v={{ v }}" defer></script>
 <script src="/static/app.js?v={{ v }}" defer></script>
 </head>
-<body>
+<body{% if quick %} class="quick"{% endif %}>
 <a class="skip" href="#main">Skip to content</a>
 <nav aria-label="Pages">
   <a class="brand" href="/today">{{ mark() }}Hearth</a>

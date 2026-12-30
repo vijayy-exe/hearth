@@ -148,6 +148,7 @@ ask project add work ~/work --tier private --prefer ollama/qwen3.5:4b
 ask --project work "question"       # its tier, folders, models and notes
 ask jobs --retry 3                  # or --cancel 3
 ask backup list                     # daily copies, seven kept. Also: now, restore
+ask menu on                         # a shortcut from any app and a menu bar item. Asks first, needs no permission
 ask daemon install                  # optional: macOS starts Hearth when needed. Asks first
 ```
 In chat, `/edit` asks your last question again reworded, `/again` tries another model and `/save` writes markdown.
