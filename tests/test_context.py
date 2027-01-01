@@ -447,3 +447,11 @@ def test_a_line_names_the_file_it_is_about():
     put(s, "What does it say", "It runs until May.", context="x", used=["file:docs/zeppelin.pdf"])
     got = sent_for(s, "What did I read in zeppelin.pdf?")
     assert "said about zeppelin.pdf" in got and "until May" in got
+
+
+def test_what_a_person_called_replaced_does_not_come_back_when_the_new_one_is_left_out():
+    s = Store()
+    old, new = put(s, FACT), put(s, "Zebulon moved the spare key to the shed", chat="b" * 32)
+    graph.join(s.db, new, "replaces", old)
+    assert "blue pot" not in go(s, Request(prompt=Q, tier=Tier.private, without=[new]), [LOCAL]).sent[0][1]
+    assert "blue pot" in go(s, Request(prompt=f"Before, {Q}", tier=Tier.private), [LOCAL]).sent[0][1]

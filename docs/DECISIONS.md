@@ -259,3 +259,45 @@ Hearth's own part was 13 to 38 ms to start, 23 ms for the Keychain and 0.1 ms to
 - **A hidden page is let go after ten minutes,** so Hearth can go to sleep and the memory is free again.
 - **Measured on this 8 GB Mac,** one run each: about 50 MB and no processor time while it waits, about 185 MB with the page
   open. From the key to typing: 0.4 s while Hearth runs, 1.1 s when it was asleep, 1 ms when the page is still there.
+
+# Version 1.14 decisions, 2027-01-01
+Earlier chats in new ones. Asked for: an easy start in a new chat or with another model, without sending the whole history.
+- **Lines from the chats, and no summary by a model.** A summary costs a local model many seconds, can be wrong, and loses where
+  a fact is from. Each line has its date and can be opened.
+- **Links and no second copy.** One table says what used, recalled, replaced or pinned what. Order comes from the answers. A plan
+  with a table of nodes was dropped, since each node would have been a copy that can go stale or keep a deleted text.
+- **A label is read from its source, twice:** when a note is found, and again when the lines are written for one model. So a
+  wrong link, an old list or a changed tier cannot carry anything out.
+- **Each model gets its own lines.** Before a second model is tried, they are made again within its budget and its rules.
+- **On by itself for private questions only.** Those never leave the Mac. For a public question a person decides each time.
+- **Not `traz`.** [traz](https://github.com/mithilgirish/traz) keeps a log for coding tools, which the tools write and search
+  themselves. Its digest at the start of a session is the habit this borrows. It has no privacy tiers, which Hearth is built on. The
+  nearest earlier work found is [TuringAgent](https://github.com/mcasillas17/TuringAgent): kinds of memory that may not leave the
+  computer, links to sources, and replaced facts that can be restored.
+- **Measured on made up chats,** in `evals/context`, with `ask memory measure`. The settings were chosen on the first set. The
+  second and third were written before the first look at them. That look gave 88% and 91%. Then two rules were added with
+  the second in view, and one that shortens the lines was checked on all three. Right means that the text a question needs was given to the model:
+
+| | First, 26 questions | Second, 78 | Third, 44 |
+|---|---|---|---|
+| Nothing but the chat itself | 12% | 13% | 9% |
+| Recall, as in `ask find` | 77% | 74% | 80% |
+| The lines, without links | 92% | 87% | 84% |
+| The lines | 96%, 227 tokens | 94%, 263 tokens | 91%, 209 tokens |
+| The whole history | 100% | 100%, 10,991 tokens | 100%, 14,685 tokens |
+
+- **One mark was missed.** At most 5% of general questions were to get a note they do not need. It was 15% on the third set, 3
+  of 20: why bread rises, how far the moon is, and if dogs can eat grapes. Chats about baking, the moon and a dog were there.
+  Both models still answered the ones they were asked correctly.
+- **Real answers,** third set, one run each. `qwen3.5:4b` with the lines: 21 of 24 right, without them 6. `qwen3.5:2b` with them: 38 of 49.
+- **traz 0.1.2 on the third set,** run without a network or its optional meaning search. The chats were put in whole, one event for each
+  turn. With the steps of its own `ask` it found what 28 of 44 questions need, 64%, with 69 tokens each. Its start digest
+  was about 100 tokens more. So it reads less and misses more. This is not what it was made for: there a coding model words the searches
+  and can try again, which was not measured.
+- **Orders hidden in earlier chats** were tried ten times on each local model. None was followed.
+- **The introduction does not say JSON.** With "as a JSON string" in it, `qwen3.5:4b` wrote 4 of 7 answers as JSON. Without it, none.
+- **A short reply to something you told is left out** unless it shares a word with the question. `qwen3.5:2b` repeated such
+  remarks instead of the fact.
+- **Speed.** With 10,000 saved answers the search took 5 ms, and under 11 ms for 95 of 100 questions. With other programs busy on
+  the same Mac it was 11 ms and 29 ms. `qwen3.5:4b` began to answer after 1.5 s (median of 24). With the whole history it had not
+  begun after 4 minutes, on this 8 GB Mac short of memory. One try.

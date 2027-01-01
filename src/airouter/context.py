@@ -318,7 +318,7 @@ def fit(
     db, held = store.db, Counter(found.withheld)
     size, both = room(m)
     size = min(size, left)
-    new_of, chosen = graph.replaced(db), {i.ref for i in found.items}
+    new_of = graph.replaced(db)
     lines: list[tuple[float, str, str, dict]] = []
     spent, dirty = len(LEAD) + 20, False
     for n, item in enumerate(found.items):
@@ -333,7 +333,7 @@ def fit(
         if x.untrusted and not reads_untrusted:
             held["has file text, which this model may not read"] += 1
             continue
-        if not found.past and new_of.get(item.ref) in chosen:
+        if not found.past and item.ref in new_of:
             held["replaced"] += 1
             continue
         ident = int(item.ref.split(":")[1])

@@ -292,9 +292,10 @@ async def test_dashboard_in_a_real_browser(isolated, monkeypatch, tmp_path):
             await c.js("document.querySelector('.memory [data-do=replaced]').click()")
             await c.until("!document.querySelector('.memory [data-do=replaced]')")
             await c.js("document.querySelectorAll('.memory [data-do=leave-out]')[1].click()")
-            await c.until("document.querySelectorAll('.memory li').length === 1")
+            await c.until("document.querySelector('.memory')?.textContent.includes('1 held back')")  # the replaced one
+            assert not await c.js("document.querySelector('.memory li')")
             await c.js("location.reload()")
-            await c.until("document.querySelector('#forget') && document.querySelector('.memory li')")
+            await c.until("document.querySelector('#forget') && document.querySelector('.memory')")
             await c.js("document.querySelector('.memory').open = true")
             await c.shot("memory-again")
             await c.js("window.confirm = () => true; document.querySelector('#forget').click()")
