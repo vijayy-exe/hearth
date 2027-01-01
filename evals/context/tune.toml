@@ -1,0 +1,322 @@
+# Made up chats and questions, for choosing settings. Nobody in here exists. The sealed set is sealed.toml.
+# days: how long ago. need: words that must reach the model. old: an outdated value. in: asked inside that chat.
+
+[[chat]]
+id = "van"
+days = 61
+turns = [
+  ["We are renting a van for the band tour, 340 euros a week from Rolla in Graz", "Good price. Ask whether the second driver is included."],
+  ["The second driver is included, and Mirko will drive at night", "Then plan a break every two hours for Mirko."],
+]
+
+[[chat]]
+id = "setlist"
+days = 55
+turns = [
+  ["Our set opens with Copper Rain and ends with Small Hours", "That gives you a strong start and a quiet close."],
+  ["Lena wants the cello solo in the middle, after Harbour", "Then keep Harbour short so that the solo has room."],
+]
+
+[[chat]]
+id = "merch"
+days = 50
+turns = [
+  ["We print 120 shirts at Nadel and Faden, 8.40 each", "That is 1,008 in total. Order more medium sizes than others."],
+]
+
+[[chat]]
+id = "thesis"
+days = 47
+turns = [
+  ["My thesis is about how moss stores water on slate roofs", "A clear topic. Describe the roof angle early, since it decides how fast water leaves."],
+  ["Professor Okafor is my supervisor and wants the methods chapter by 9 March", "Then write the sampling part first. It is the longest."],
+  ["I have 46 roof samples from Dornbirn", "Enough for a simple comparison of north and south sides."],
+]
+
+[[chat]]
+id = "thesis2"
+days = 20
+turns = [
+  ["The methods deadline moved, Okafor now wants it by 30 March", "Three more weeks. Use the first one for the figures."],
+  ["Which software should I use for the plots", "R with ggplot2 works well for 46 samples."],
+]
+
+[[chat]]
+id = "flat"
+days = 44
+turns = [
+  ["I looked at the flat in Lindengasse, 940 a month, third floor, no lift", "Check the heating costs. Old houses in that street often have high ceilings."],
+  ["The agent is called Frau Sommer, her number ends in 771", "Write to her soon, flats there go quickly."],
+]
+
+[[chat]]
+id = "flat2"
+days = 30
+turns = [
+  ["We took the other flat, the one in Seestrasse for 870", "Congratulations. Ask for the handover protocol in writing."],
+  ["The keys are handed over on 1 April at ten", "Bring your identity card and take photos of every room."],
+]
+
+[[chat]]
+id = "bike"
+days = 41
+turns = [
+  ["My bike has a 52 cm frame and 28 mm tyres", "With 28 mm you can ride at about 5.5 bar."],
+  ["The rear brake squeals", "Clean the rim with alcohol and sand the pads a little."],
+]
+
+[[chat]]
+id = "chess"
+days = 38
+turns = [
+  ["The chess club meets on Tuesdays at the Kolpinghaus", "Arrive a bit earlier to set up the boards."],
+  ["I play the Caro-Kann as black", "A solid choice. Learn the advance variation first."],
+]
+
+[[chat]]
+id = "chess2"
+days = 12
+turns = [
+  ["The chess club switched from Tuesdays to Thursdays", "I will keep Thursday in mind for this chat."],
+]
+
+[[chat]]
+id = "camera"
+days = 35
+turns = [
+  ["I bought a used Nikon FM2 with a 50 mm lens for 210", "A robust camera. It works without a battery, only the meter needs one."],
+  ["Which film should I try first", "Kodak Gold 200 in daylight is forgiving and cheap."],
+]
+
+[[chat]]
+id = "bakery"
+days = 33
+turns = [
+  ["My aunt Ilse runs the bakery in Hard and needs help on Saturdays", "Ask how early the shift starts before you agree."],
+  ["The shift starts at 4:30", "Go to bed early on Fridays then."],
+]
+
+[[chat]]
+id = "gluten"
+days = 31
+turns = [
+  ["Lena cannot eat gluten", "Then rice, potatoes, maize and buckwheat are fine for her."],
+]
+
+[[chat]]
+id = "songs"
+days = 26
+turns = [
+  ["Write two lines about a harbour at night", "The cranes lean down like tired birds. The water keeps the last of the light."],
+  ["Make it rhyme", "The cranes lean down, the day is done. The water holds the sinking sun."],
+]
+
+[[chat]]
+id = "python"
+days = 24
+turns = [
+  ["How do I read a CSV file in Python", "Use csv.DictReader, or pandas.read_csv if the file is large."],
+  ["My samples file uses semicolons", "Pass delimiter=';' to DictReader, or sep=';' to read_csv."],
+]
+
+[[chat]]
+id = "tourdates"
+days = 18
+turns = [
+  ["We play in Linz on 12 May, in Passau on 14 May and in Regensburg on 15 May", "Two days in a row at the end. Plan little driving after Passau."],
+  ["The hostel in Passau is the Rote Laterne, booked for five people", "Ask for late arrival, concerts run long."],
+]
+
+[[chat]]
+id = "amp"
+days = 15
+turns = [
+  ["Mirko's amplifier is broken, the repair costs 95 at Huber Elektronik", "If it is older than fifteen years, ask for new capacitors at the same time."],
+]
+
+[[chat]]
+id = "visa"
+days = 14
+turns = [
+  ["Does Lena need a visa for Japan with an Austrian passport", "No, stays of up to 90 days as a tourist do not need one. Check the embassy page before you go."],
+]
+
+[[chat]]
+id = "dentist"
+days = 9
+turns = [
+  ["The dentist said my lower left molar needs a crown, about 620", "Ask for a written cost plan and send it to your insurance."],
+]
+
+[[chat]]
+id = "rehearsal"
+days = 7
+turns = [
+  ["We practise in the cellar of the music school, the door code is 5813", "Keep the code out of group messages."],
+  ["Fridays from seven to ten", "Three hours are enough for the whole set and one new song."],
+]
+
+# A long conversation, where the beginning is out of reach for a short window
+[[chat]]
+id = "party"
+days = 2
+pad = 5
+turns = [
+  ["I plan a farewell party for 35 people, and the budget is 700", "That is 20 per person."],
+  ["The place is the boathouse at Alte Donau", "Nice in the evening. Ask about noise after ten."],
+  ["Ilse brings the bread", "Then you need only spreads and salad."],
+  ["Suggest three salads", "Lentil with feta, cucumber with dill, and roasted carrots."],
+  ["What about drinks", "Count two soft drinks and two others for each person."],
+  ["Is there a game for a large group", "Quiz teams of five work well outdoors."],
+  ["How do I light the jetty", "Use lanterns with LED candles, no open fire on wood."],
+  ["Write an invitation", "Come and say goodbye by the water. Bring a story and something warm to wear."],
+  ["Shorter please", "Goodbye by the water. Bring a story."],
+  ["What if it rains", "Rent a pavilion, or move the tables under the roof of the boathouse."],
+  ["How loud can music be", "Keep it at talking level after ten."],
+  ["Which cheese goes with grapes", "A mild goat cheese or Comte."],
+  ["How much ice for 35 people", "About 20 kilograms if it is warm."],
+  ["Make a list for the last day", "Ice, lanterns, tables, sound, bread, salad, rubbish bags."],
+]
+
+[[question]]
+kind = "one"
+q = "What does the van cost per week?"
+need = ["340 euros"]
+[[question]]
+kind = "one"
+q = "Who drives the van at night?"
+need = ["Mirko will drive"]
+[[question]]
+kind = "one"
+q = "Which song do we open the set with?"
+need = ["Copper Rain"]
+[[question]]
+kind = "one"
+q = "How many shirts did we order?"
+need = ["120 shirts"]
+[[question]]
+kind = "one"
+q = "What is my thesis about again?"
+need = ["moss stores water"]
+[[question]]
+kind = "one"
+q = "How many roof samples do I have?"
+need = ["46 roof samples"]
+[[question]]
+kind = "one"
+q = "What's the code for the rehearsal room door?"
+need = ["5813"]
+[[question]]
+kind = "one"
+q = "Where do we sleep in Passau?"
+need = ["Rote Laterne"]
+[[question]]
+kind = "one"
+q = "What frame size is my bicycle?"
+need = ["52 cm"]
+[[question]]
+kind = "one"
+q = "Which opening do I play with black?"
+need = ["Caro-Kann"]
+[[question]]
+kind = "one"
+q = "How much will the crown on my tooth be?"
+need = ["620"]
+[[question]]
+kind = "one"
+q = "When does work at my aunt's bakery begin on Saturdays?"
+need = ["4:30"]
+[[question]]
+kind = "two"
+q = "Which of our concerts is the day after Passau, and how much is the van?"
+need = ["Regensburg on 15 May", "340 euros"]
+[[question]]
+kind = "two"
+q = "Can the cellist eat the bread my aunt brings?"
+need = ["cannot eat gluten", "brings the bread"]
+[[question]]
+kind = "two"
+q = "What did the shirts and the amplifier repair cost?"
+need = ["8.40", "95"]
+[[question]]
+kind = "two"
+q = "On which day do I have chess, and on which day is rehearsal?"
+need = ["Thursdays", "Fridays"]
+old = ["meets on Tuesdays"]
+[[question]]
+kind = "changed"
+q = "By when does Okafor want the methods chapter?"
+need = ["30 March"]
+old = ["by 9 March"]
+[[question]]
+kind = "changed"
+q = "On which day does the chess club meet?"
+need = ["Thursdays"]
+old = ["meets on Tuesdays"]
+[[question]]
+kind = "changed"
+q = "How much rent will I pay for the flat?"
+need = ["870"]
+old = ["940"]
+[[question]]
+kind = "past"
+q = "What was the first deadline for my methods chapter, before it moved?"
+need = ["9 March"]
+[[question]]
+kind = "past"
+q = "On which day did the chess club use to meet?"
+need = ["Tuesdays"]
+[[question]]
+kind = "early"
+in = "party"
+q = "How much money can I spend in total?"
+need = ["budget is 700"]
+[[question]]
+kind = "early"
+in = "party"
+q = "Where does the party take place?"
+need = ["Alte Donau"]
+[[question]]
+kind = "early"
+in = "party"
+q = "How many guests are coming?"
+need = ["35 people"]
+[[question]]
+kind = "never"
+q = "What is the name of Mirko's dog?"
+[[question]]
+kind = "never"
+q = "When is Lena's birthday?"
+[[question]]
+kind = "never"
+q = "How much did my camera tripod cost?"
+[[question]]
+kind = "none"
+q = "Explain how photosynthesis works"
+[[question]]
+kind = "none"
+q = "Write a haiku about autumn"
+[[question]]
+kind = "none"
+q = "What is the capital of Australia?"
+[[question]]
+kind = "none"
+q = "Translate good morning into Portuguese"
+[[question]]
+kind = "none"
+q = "How do I sort a list in JavaScript?"
+[[question]]
+kind = "none"
+q = "What is the difference between a virus and a bacterium?"
+[[question]]
+kind = "none"
+q = "Give me three tips for a job interview"
+[[question]]
+kind = "none"
+q = "Why is the sky blue?"
+[[question]]
+kind = "none"
+q = "How long should I boil an egg?"
+[[question]]
+kind = "none"
+q = "Which countries border Switzerland?"

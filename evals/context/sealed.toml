@@ -1,0 +1,698 @@
+# Made up chats and questions for the final measurement. Written before the ranking was. Never tune on them.
+# The format is explained in tune.toml.
+
+[[chat]]
+id = "kitchen1"
+days = 80
+turns = [
+  ["We are redoing the kitchen, the carpenter is Tomasz Wolny", "Agree on a written offer with him before he buys wood."],
+  ["His offer is 11,200 including the worktop", "Ask whether fitting the sink is part of it."],
+  ["The worktop will be oak, oiled", "Oil it twice before first use and then once a year."],
+]
+[[chat]]
+id = "kitchen2"
+days = 52
+turns = [
+  ["Change of plan, we use ash instead of oak for the worktop", "Ash is lighter in colour and just as hard."],
+  ["Tomasz can start on 3 June", "Empty the cupboards the weekend before."],
+]
+[[chat]]
+id = "tiles"
+days = 49
+turns = [
+  ["The kitchen tiles are called Sage Matte, 14 square metres", "Order ten percent more for cuts, so about 15.5."],
+  ["The tile shop is Ceramika Nord in Gdynia", "Keep the batch number in case you need more later."],
+]
+[[chat]]
+id = "wedding1"
+days = 77
+turns = [
+  ["My sister Hania gets married on 21 August", "Then book travel before July."],
+  ["I am giving a speech of about four minutes", "Four minutes are around 500 words."],
+  ["She met Joel at a pottery class", "That makes a good opening for the speech."],
+]
+[[chat]]
+id = "wedding2"
+days = 40
+turns = [
+  ["Hania's wedding is now on 28 August because the church was taken", "A week later. Check your hotel booking."],
+  ["The dinner is at Villa Modra", "Ask for the seating plan early."],
+]
+[[chat]]
+id = "gift"
+days = 36
+turns = [
+  ["For the wedding we give a weekend in Kazimierz, I paid 480 and Piotr pays me back half", "So Piotr owes you 240."],
+]
+[[chat]]
+id = "kestrel1"
+days = 70
+turns = [
+  ["At work I lead a project called Kestrel, a parcel tracking service", "Start with the events a parcel can have."],
+  ["We store the events in MongoDB", "Add an index on the parcel number and the time."],
+  ["The pilot customer is Baltic Freight", "Agree with them on what counts as delivered."],
+]
+[[chat]]
+id = "kestrel2"
+days = 45
+turns = [
+  ["We moved Kestrel from MongoDB to Postgres, since we need joins", "Use one table for events, split by month."],
+  ["Who should review the migration", "Someone who did not write it, and who knows the data."],
+  ["Then Agnieszka will review it", "Give her the row counts from before and after."],
+]
+[[chat]]
+id = "kestrel3"
+days = 22
+turns = [
+  ["The Kestrel pilot goes live on 17 September", "Freeze changes a week earlier."],
+  ["Our rollback plan is to keep the old queue for 14 days", "Test the way back once before the pilot."],
+]
+[[chat]]
+id = "kestrel4"
+days = 10
+turns = [
+  ["Baltic Freight asked for a webhook for failed deliveries", "Send the parcel number, the reason and the time, and retry three times."],
+]
+[[chat]]
+id = "allergy"
+days = 66
+turns = [
+  ["The doctor says I am allergic to penicillin", "Tell every doctor and dentist, and carry a note."],
+  ["Also to cashews, but not to peanuts", "Cashews and pistachios are related, so be careful with both."],
+]
+[[chat]]
+id = "running1"
+days = 63
+turns = [
+  ["I train for the half marathon in Sopot, my goal is 1:55", "That is about 5:27 per kilometre."],
+  ["I run on Mondays, Wednesdays and Saturdays", "Make Saturday the long run."],
+]
+[[chat]]
+id = "running2"
+days = 16
+turns = [
+  ["My knee hurts, so my new goal for Sopot is 2:10", "That is about 6:10 per kilometre, much easier on the knee."],
+  ["The physiotherapist is Marek at Ruch Clinic", "Ask him for two exercises you can do daily."],
+]
+[[chat]]
+id = "shoes"
+days = 58
+turns = [
+  ["I wear running shoes in size 42.5, the last pair was Brooks Ghost", "Replace them after about 700 kilometres."],
+]
+[[chat]]
+id = "cat"
+days = 60
+turns = [
+  ["We adopted a grey cat called Pixel from the shelter", "Give Pixel one quiet room for the first days."],
+  ["The vet is Doctor Lis, and the chip number ends in 4409", "Register the chip, otherwise it does not help."],
+]
+[[chat]]
+id = "catfood"
+days = 28
+turns = [
+  ["Pixel gets 55 grams of dry food a day", "Weigh it once, a cup is often too much."],
+  ["She does not like fish", "Chicken or turkey then."],
+]
+[[chat]]
+id = "router"
+days = 57
+turns = [
+  ["Our router is a FRITZ!Box 7590 in the hall", "Place it high and away from metal."],
+  ["The guest network is called Sosna", "Keep guests away from the printer and the storage."],
+]
+[[chat]]
+id = "nas"
+days = 43
+turns = [
+  ["The home server has two 4 TB disks as a mirror, and its address is 192.168.4.20", "A mirror is not a backup. Keep one copy elsewhere."],
+  ["The copy goes to Piotr's place once a month", "Encrypt the disk before it leaves the house."],
+]
+[[chat]]
+id = "car1"
+days = 54
+turns = [
+  ["Our car is a Skoda Fabia from 2016 with 128,000 km", "The timing belt is due soon."],
+  ["The garage wants 560 for the timing belt", "Ask whether the water pump is included."],
+]
+[[chat]]
+id = "car2"
+days = 19
+turns = [
+  ["The inspection for the Fabia is due in November", "Check lights and tyres yourself before you go."],
+]
+[[chat]]
+id = "garden"
+days = 51
+turns = [
+  ["I planted tomatoes of the kind Malinowy, six plants", "Tie them up and water the soil, not the leaves."],
+  ["Something eats the basil", "Slugs are likely. Go out after dark with a light."],
+]
+[[chat]]
+id = "garden2"
+days = 13
+turns = [
+  ["The tomatoes have black spots at the bottom", "That is blossom end rot. Water more evenly."],
+]
+[[chat]]
+id = "bookclub1"
+days = 48
+turns = [
+  ["The book club reads The Left Hand of Darkness next", "Look out for how the narrator changes."],
+  ["We meet at Zofia's at half past seven", "Bring one question each, that starts the talk."],
+]
+[[chat]]
+id = "bookclub2"
+days = 11
+turns = [
+  ["The book club will read Solaris instead, the other book was sold out", "Shorter as well. The ocean is the heart of it."],
+]
+[[chat]]
+id = "italian"
+days = 46
+turns = [
+  ["I learn Italian with Chiara on Wednesdays over video", "Ask her to correct only the worst mistakes."],
+  ["How do I say I would like", "Vorrei."],
+]
+[[chat]]
+id = "trip1"
+days = 42
+turns = [
+  ["In October we fly to Bologna, flight LO 311 at 6:50", "Be at the airport by five."],
+  ["We stay in a flat in Via Mascarella for 96 a night, five nights", "That makes 480 in total."],
+]
+[[chat]]
+id = "trip2"
+days = 21
+turns = [
+  ["I want to see the Morandi museum in Bologna, closed on Mondays", "Go on the first full day then."],
+  ["Chiara recommended the restaurant Da Cesari", "Book two days ahead."],
+]
+[[chat]]
+id = "tax"
+days = 39
+turns = [
+  ["My tax adviser is Pani Rutkowska, and she needs the papers by 15 April", "Start with the invoices for the home office."],
+  ["I can deduct 1,140 for the home office", "Keep the floor plan with the papers."],
+]
+[[chat]]
+id = "insurance"
+days = 37
+turns = [
+  ["The home insurance with Warta costs 312 a year and ends in December", "Compare offers in October."],
+]
+[[chat]]
+id = "rent"
+days = 34
+turns = [
+  ["We let the small room to a student called Ivo for 1,300 a month", "Write down the rules for the kitchen."],
+  ["Ivo moves out at the end of February", "Ask for the notice in writing."],
+]
+[[chat]]
+id = "sourdough"
+days = 32
+turns = [
+  ["My sourdough starter is called Bubbles and is fed on Sundays", "In the fridge once a week is enough."],
+  ["The bread was flat", "Let it rise longer, until it has grown by half."],
+]
+[[chat]]
+id = "piano"
+days = 29
+turns = [
+  ["The piano tuner Pan Krol comes on 4 July for 220", "Keep the window closed the day before."],
+]
+[[chat]]
+id = "sql"
+days = 27
+turns = [
+  ["How do I find duplicate rows in SQL", "Group by the columns and keep the groups with a count above one."],
+  ["And delete all but one", "Use row_number over the same columns and delete where it is above one."],
+]
+[[chat]]
+id = "email"
+days = 25
+turns = [
+  ["Write a polite reminder about an unpaid invoice", "Dear customer, our invoice is still open. Please pay it within a week. Kind regards."],
+  ["A bit firmer", "Our invoice is overdue. Please pay it by Friday."],
+]
+[[chat]]
+id = "moon"
+days = 23
+turns = [
+  ["Why do we always see the same side of the moon", "Because it turns once for each time around the earth."],
+]
+[[chat]]
+id = "school"
+days = 17
+turns = [
+  ["Our son Kuba starts school in September, in class 1b", "Practise the way to school twice."],
+  ["His teacher is called Pani Zielinska", "Ask her about the first week."],
+]
+[[chat]]
+id = "swim"
+days = 8
+turns = [
+  ["Kuba has swimming on Thursdays at four, bring the blue bag", "Pack a snack, swimming makes hungry."],
+]
+[[chat]]
+id = "boiler"
+days = 6
+turns = [
+  ["The boiler shows error F28", "On many boilers that means no ignition. Check the gas tap, then call the service."],
+  ["The service number is on the door, and the contract is number 88-213", "Have the contract number ready."],
+]
+[[chat]]
+id = "novel"
+days = 4
+pad = 5
+turns = [
+  ["I am writing a novel, the hero is a lighthouse keeper called Edda Marsk", "A lonely job gives you room for her thoughts."],
+  ["It is set in 1911 on the island Ven", "Then there is no radio at the lighthouse yet."],
+  ["Her brother Aksel smuggles sugar", "That puts her duty against her family."],
+  ["The first chapter ends when the lamp goes out", "A strong end, since light is her whole duty."],
+  ["Give me a first sentence", "The lamp had burned for nine years before it learned to lie."],
+  ["Describe a storm", "The wind came in flat over the water and took the gulls with it."],
+  ["Shorter", "The wind took the gulls."],
+  ["What did people eat there", "Herring, rye bread, potatoes and dried peas."],
+  ["How does a lamp of that time work", "Oil vapour burns in a mantle, and a lens throws the light."],
+  ["Suggest a name for a boat", "Sildra, or The Patient Anna."],
+  ["I take Sildra", "Good. Let it be older than she is."],
+  ["What could the priest want", "He wants the sugar for the poor, and says nothing of where it is from."],
+  ["How long should chapter two be", "About as long as the first, so around 3,000 words."],
+  ["Write a line for the priest", "God counts the sacks as well, he said, and took two."],
+  ["Is it too dark", "A little. Give Edda one friend who laughs."],
+]
+[[chat]]
+id = "launch"
+days = 3
+pad = 5
+turns = [
+  ["Help me prepare the company party, 84 guests, and Dorota from finance approved 6,300", "That is 75 per guest."],
+  ["Two guests need a ramp", "Ask the venue about the entrance and the toilets."],
+  ["The venue is the old tram depot on Wajdy street", "Large and loud. Think about sound."],
+  ["The caterer is Zielony Stol, all vegetarian", "Ask for the allergens in writing."],
+  ["How do we seat people", "Round tables for eight, so eleven tables."],
+  ["Suggest music", "A small jazz trio until nine, then a playlist."],
+  ["A short text for the invitation", "One evening, one depot, all of us."],
+  ["What should the speech cover", "One success, one thanks and one look ahead."],
+  ["How do we handle coats", "Two racks for each fifty guests, with numbers."],
+  ["What can go wrong", "Power, rain at the entrance, and a late caterer."],
+  ["How many toilets do 84 guests need", "Three to four are comfortable."],
+  ["Make a timetable", "Doors at six, food at seven, speech at eight, music until midnight."],
+  ["Who should clean up", "Hire two people for the last hour and the next morning."],
+  ["Write a thank you note", "Thank you for coming and for staying so late."],
+]
+
+[[question]]
+kind = "one"
+q = "Who is building our kitchen?"
+need = ["Tomasz"]
+[[question]]
+kind = "one"
+q = "What was the carpenter's offer?"
+need = ["11,200"]
+[[question]]
+kind = "one"
+q = "Which tiles did we choose for the kitchen?"
+need = ["Sage Matte"]
+[[question]]
+kind = "one"
+q = "Where did we buy the tiles?"
+need = ["Ceramika Nord"]
+[[question]]
+kind = "one"
+q = "When can Tomasz start?"
+need = ["3 June"]
+[[question]]
+kind = "one"
+q = "How did Hania and Joel meet?"
+need = ["pottery class"]
+[[question]]
+kind = "one"
+q = "Where is the wedding dinner?"
+need = ["Villa Modra"]
+[[question]]
+kind = "one"
+q = "How long should my wedding speech be?"
+need = ["four minutes"]
+[[question]]
+kind = "one"
+q = "How much does Piotr owe me?"
+need = ["Piotr", "240"]
+[[question]]
+kind = "one"
+q = "Who is the pilot customer for Kestrel?"
+need = ["Baltic Freight"]
+[[question]]
+kind = "one"
+q = "Who reviews the Kestrel migration?"
+need = ["Agnieszka"]
+[[question]]
+kind = "one"
+q = "When does Kestrel go live?"
+need = ["17 September"]
+[[question]]
+kind = "one"
+q = "How long do we keep the old queue as a fallback?"
+need = ["14 days"]
+[[question]]
+kind = "one"
+q = "Which medicine am I allergic to?"
+need = ["penicillin"]
+[[question]]
+kind = "one"
+q = "Can I eat cashews?"
+need = ["cashews"]
+[[question]]
+kind = "one"
+q = "On which days do I run?"
+need = ["Mondays, Wednesdays and Saturdays"]
+[[question]]
+kind = "one"
+q = "What's my size in running shoes?"
+need = ["42.5"]
+[[question]]
+kind = "one"
+q = "Who is treating my knee?"
+need = ["Marek"]
+[[question]]
+kind = "one"
+q = "What is our cat called?"
+need = ["Pixel"]
+[[question]]
+kind = "one"
+q = "Who is Pixel's vet?"
+need = ["Lis"]
+[[question]]
+kind = "one"
+q = "How much dry food does the cat get?"
+need = ["55 grams"]
+[[question]]
+kind = "one"
+q = "What is the name of our guest wifi?"
+need = ["Sosna"]
+[[question]]
+kind = "one"
+q = "What's the IP address of the home server?"
+need = ["192.168.4.20"]
+[[question]]
+kind = "one"
+q = "How many kilometres has our car done?"
+need = ["128,000"]
+[[question]]
+kind = "one"
+q = "When is the Fabia due for inspection?"
+need = ["November"]
+[[question]]
+kind = "one"
+q = "Which tomatoes did I plant?"
+need = ["Malinowy"]
+[[question]]
+kind = "one"
+q = "Where does the book club meet?"
+need = ["Zofia"]
+[[question]]
+kind = "one"
+q = "Who teaches me Italian?"
+need = ["Chiara"]
+[[question]]
+kind = "one"
+q = "What time does our plane to Bologna leave?"
+need = ["6:50"]
+[[question]]
+kind = "one"
+q = "Which restaurant should we try in Bologna?"
+need = ["Da Cesari"]
+[[question]]
+kind = "one"
+q = "By when does my tax adviser need the papers?"
+need = ["15 April"]
+[[question]]
+kind = "one"
+q = "How much do we pay for home insurance?"
+need = ["312"]
+[[question]]
+kind = "one"
+q = "When does our lodger leave?"
+need = ["end of February"]
+[[question]]
+kind = "one"
+q = "When do I feed the sourdough?"
+need = ["Sundays"]
+[[question]]
+kind = "one"
+q = "When is the piano being tuned?"
+need = ["4 July"]
+[[question]]
+kind = "one"
+q = "Who is Kuba's teacher?"
+need = ["Zielinska"]
+[[question]]
+kind = "one"
+q = "What error did the boiler show?"
+need = ["F28"]
+[[question]]
+kind = "one"
+q = "What is our boiler contract number?"
+need = ["88-213"]
+
+[[question]]
+kind = "two"
+q = "What do the carpenter's offer and the timing belt cost?"
+need = ["11,200", "560"]
+[[question]]
+kind = "two"
+q = "Which day is Kuba's swimming, and which days do I run?"
+need = ["swimming on Thursdays", "Mondays, Wednesdays and Saturdays"]
+[[question]]
+kind = "two"
+q = "What should a doctor and a dinner host each know about my allergies?"
+need = ["penicillin", "cashews"]
+[[question]]
+kind = "two"
+q = "How much did the flat in Bologna cost, and how much was the wedding gift?"
+need = ["96 a night", "paid 480"]
+[[question]]
+kind = "two"
+q = "Which database does Kestrel use, and who reviews the move?"
+need = ["Postgres", "Agnieszka"]
+[[question]]
+kind = "two"
+q = "What are the names of Kuba's teacher and of our cat?"
+need = ["Zielinska", "Pixel"]
+[[question]]
+kind = "two"
+q = "Who recommended Da Cesari, and on which day is my lesson with her?"
+need = ["Chiara recommended", "Wednesdays"]
+[[question]]
+kind = "two"
+q = "Where does the monthly copy of the home server go, and does that person still owe me money?"
+need = ["Piotr's place", "240"]
+[[question]]
+kind = "two"
+q = "What did the customer of the Kestrel pilot ask for?"
+need = ["Baltic Freight", "webhook"]
+[[question]]
+kind = "two"
+q = "When is Hania's wedding, and when does the carpenter start?"
+need = ["28 August", "3 June"]
+old = ["21 August"]
+[[question]]
+kind = "two"
+q = "Is the museum I want to see open on the first Monday of our trip, and when do we fly?"
+need = ["closed on Mondays", "October"]
+[[question]]
+kind = "two"
+q = "What does the piano tuner charge and what does the home insurance cost?"
+need = ["220", "312"]
+
+[[question]]
+kind = "changed"
+q = "What wood is our worktop?"
+need = ["ash instead of oak"]
+old = ["will be oak"]
+[[question]]
+kind = "changed"
+q = "On what date does my sister get married?"
+need = ["28 August"]
+old = ["21 August"]
+[[question]]
+kind = "changed"
+q = "Which database do we use for Kestrel?"
+need = ["to Postgres"]
+old = ["events in MongoDB"]
+[[question]]
+kind = "changed"
+q = "What is my goal time for Sopot?"
+need = ["2:10"]
+old = ["1:55"]
+[[question]]
+kind = "changed"
+q = "What is the book club reading next?"
+need = ["Solaris"]
+old = ["reads The Left Hand"]
+[[question]]
+kind = "changed"
+q = "Which pace per kilometre do I need for my half marathon goal?"
+need = ["6:10"]
+old = ["5:27"]
+[[question]]
+kind = "changed"
+q = "When is Hania's wedding?"
+need = ["28 August"]
+old = ["21 August"]
+[[question]]
+kind = "changed"
+q = "Where are the Kestrel events stored?"
+need = ["to Postgres"]
+old = ["events in MongoDB"]
+
+[[question]]
+kind = "past"
+q = "Which wood did we first plan for the worktop?"
+need = ["oak"]
+[[question]]
+kind = "past"
+q = "What was the original wedding date?"
+need = ["21 August"]
+[[question]]
+kind = "past"
+q = "What database did Kestrel use before Postgres?"
+need = ["MongoDB"]
+[[question]]
+kind = "past"
+q = "What was my goal for Sopot before my knee hurt?"
+need = ["1:55"]
+[[question]]
+kind = "past"
+q = "Which book did the club want to read before Solaris?"
+need = ["Left Hand of Darkness"]
+[[question]]
+kind = "past"
+q = "Why did we move away from MongoDB?"
+need = ["need joins"]
+
+[[question]]
+kind = "early"
+in = "novel"
+q = "What is my hero called?"
+need = ["Edda Marsk"]
+[[question]]
+kind = "early"
+in = "novel"
+q = "In which year does the story take place?"
+need = ["1911"]
+[[question]]
+kind = "early"
+in = "novel"
+q = "What does her brother do?"
+need = ["smuggles sugar"]
+[[question]]
+kind = "early"
+in = "novel"
+q = "How does the first chapter end?"
+need = ["lamp goes out"]
+[[question]]
+kind = "early"
+in = "novel"
+q = "Which island is it set on?"
+need = ["Ven"]
+[[question]]
+kind = "early"
+in = "launch"
+q = "How many guests are invited?"
+need = ["84 guests"]
+[[question]]
+kind = "early"
+in = "launch"
+q = "Who approved the money?"
+need = ["Dorota"]
+[[question]]
+kind = "early"
+in = "launch"
+q = "Where does it take place?"
+need = ["tram depot"]
+[[question]]
+kind = "early"
+in = "launch"
+q = "Who does the food?"
+need = ["Zielony Stol"]
+[[question]]
+kind = "early"
+in = "launch"
+q = "What did we say about guests who cannot climb stairs?"
+need = ["need a ramp"]
+
+[[question]]
+kind = "never"
+q = "What is Tomasz's phone number?"
+[[question]]
+kind = "never"
+q = "How old is Hania?"
+[[question]]
+kind = "never"
+q = "Which colour is our car?"
+[[question]]
+kind = "never"
+q = "What is the password for the guest wifi?"
+[[question]]
+kind = "never"
+q = "How much does Chiara charge for a lesson?"
+[[question]]
+kind = "never"
+q = "What is the name of Zofia's husband?"
+
+[[question]]
+kind = "none"
+q = "Explain the difference between weather and climate"
+[[question]]
+kind = "none"
+q = "Write a short poem about a train"
+[[question]]
+kind = "none"
+q = "What is the boiling point of water at 3,000 metres?"
+[[question]]
+kind = "none"
+q = "How does a refrigerator work?"
+[[question]]
+kind = "none"
+q = "Translate thank you very much into Dutch"
+[[question]]
+kind = "none"
+q = "What is the time complexity of binary search?"
+[[question]]
+kind = "none"
+q = "Give me five names for a coffee shop"
+[[question]]
+kind = "none"
+q = "How do I tie a bowline knot?"
+[[question]]
+kind = "none"
+q = "Who painted the Mona Lisa?"
+[[question]]
+kind = "none"
+q = "What does idempotent mean?"
+[[question]]
+kind = "none"
+q = "Which planet has the most moons?"
+[[question]]
+kind = "none"
+q = "How do I remove a red wine stain?"
+[[question]]
+kind = "none"
+q = "Write a function that reverses a string in Python"
+[[question]]
+kind = "none"
+q = "What are the rules of offside in football?"
+[[question]]
+kind = "none"
+q = "How many calories are in a banana?"
+[[question]]
+kind = "none"
+q = "Why do cats purr?"
+[[question]]
+kind = "none"
+q = "What is a good warm up before running?"
+[[question]]
+kind = "none"
+q = "How do I make a simple tomato sauce?"
