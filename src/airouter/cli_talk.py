@@ -12,7 +12,7 @@ import typer
 
 from . import projects, talk
 from .providers.base import ProviderError
-from .session import Session, app, clean, fail
+from .session import Session, app, clean, confirm, fail
 from .types import Request, Tier
 
 project_app = typer.Typer(help="Folders with their own tier, models and notes.", no_args_is_help=True)
@@ -41,6 +41,23 @@ def history(
         when = time.strftime("%m-%d %H:%M", time.localtime(a["ts"]))
         mark = {1: "+", -1: "-"}.get(a["rating"], " ")
         typer.echo(clean(f"{a['id']:>5}{mark} {when} {a['tier']:8} {' '.join(a['prompt'].split())[:90]}"))
+
+
+@app.command()
+def forget(answer: int = typer.Argument(..., help="The number of any answer in it, from: ask history")):
+    """Delete one whole conversation from this Mac."""
+    s = Session()
+    try:
+        a = talk.get(s.store, answer)
+        n = s.store.db.execute("SELECT count(*) FROM answers WHERE chat=?", (a["chat"],)).fetchone()[0]
+        about = f"{n} question{'s' * (n != 1)} with {'its answer' if n == 1 else 'their answers'}"
+        show = f"Delete this conversation, {about}. This cannot be undone.\n  {a['request'].prompt[:200]}"
+        if not confirm(show):
+            raise fail("nothing was deleted")
+        talk.forget(s.store, a["chat"])
+    except talk.TalkError as e:
+        raise fail(str(e)) from e
+    typer.echo("deleted. Backups keep a copy until they are replaced, after about a week")
 
 
 @app.command()

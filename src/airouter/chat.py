@@ -16,7 +16,7 @@ from .fileguard import FileRefused
 from .policy.engine import check
 from .providers.base import ProviderError, user_text
 from .session import Session, app, clean
-from .talk import TalkError, export_markdown, replace_last, trim
+from .talk import HISTORY_CHARS, TalkError, export_markdown, replace_last, window
 from .types import Request, Tier
 
 HELP = """/file PATH   attach a file to your next message
@@ -150,11 +150,10 @@ def chat(project: str = typer.Option(None, "--project")):
                 typer.echo(HELP)
                 continue
             if not redo:
-                history = trim(history)
                 req = Request(
                     prompt=line,
                     context="\n\n".join(attached),
-                    history=history,
+                    history=window(history, line, HISTORY_CHARS),
                     notes=project_notes(p, tier),
                     prefer=p.prefer if p else [],
                     tier=tier,
@@ -182,7 +181,7 @@ def chat(project: str = typer.Option(None, "--project")):
             untrusted = untrusted or bool(req.context)
             kept = "(a long text, read in pieces)" if req.long else req.context
             history = [
-                *req.history,
+                *(history[:-2] if redo else history),
                 {"role": "user", "content": user_text(req.prompt, kept)},
                 {"role": "assistant", "content": answer},
             ]

@@ -158,7 +158,7 @@ def build(s: Session, body: Send) -> tuple[Question, list[str]]:
         if not old.chat or old.chat != body.chat or newest != body.redo:
             raise Refuse("only the last answer of this conversation can be replaced")
         return old, []
-    tier, history, untrusted = talk.carry_on(s.store, body.chat)
+    tier, history, untrusted = talk.carry_on(s.store, body.chat, body.prompt)
     if tier and tier != body.tier:
         raise Refuse(f"this conversation is {tier.value}, start a new one to change that")
     context, sources = [], []

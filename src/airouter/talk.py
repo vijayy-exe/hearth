@@ -8,12 +8,17 @@ import re
 import time
 from pathlib import Path
 
+from .longread import split
 from .providers.base import DOCUMENT, user_text
 from .store.db import Store
 from .types import Request, Tier
 
 HISTORY_CHARS = 12_000
 LOCAL_CHARS = 4_000  # of earlier turns for a model on this Mac, which reads all of them again for each question
+PIECE = 500  # characters of a long file that are kept or left out together
+MIN_FILE = 2_000  # a smaller part of a file says too little
+CUT_FILE = 6_000  # what a file that does not fit is cut to. More of it only takes longer to read
+SHORTENED = "(This file is long. Here are its beginning and the parts that match the question.)"
 
 
 class TalkError(Exception):
@@ -48,49 +53,114 @@ def search(store: Store, words: str = "", limit: int = 20, before: int | None = 
     return [{**dict(zip(names, r, strict=True)), "prompt": json.loads(r[5])["prompt"]} for r in rows]
 
 
-def carry_on(store: Store, chat: str) -> tuple[Tier | None, list[dict[str, str]], bool]:
-    """Tier, history and whether untrusted text was read, to continue a saved conversation."""
-    row = store.db.execute(
-        "SELECT tier,request,answer FROM answers WHERE chat=? AND chat!='' AND replaced=0 ORDER BY id DESC LIMIT 1",
-        (chat,),
-    ).fetchone()
-    if not row:
+def carry_on(store: Store, chat: str, prompt: str = "") -> tuple[Tier | None, list[dict[str, str]], bool]:
+    """Tier, history and whether untrusted text was read, to continue a saved conversation.
+
+    All of it is read again each time, so that a turn from long ago can come back when a question is about it."""
+    q = (
+        "SELECT tier,json_extract(request,'$.prompt'),json_extract(request,'$.context'),json_extract(request,'$.long'),"
+        "json_extract(request,'$.untrusted'),answer FROM answers WHERE chat=? AND chat!='' AND replaced=0 ORDER BY id"
+    )
+    rows = store.db.execute(q, (chat,)).fetchall()
+    if not rows:
         return None, [], False
-    req = Request.model_validate(json.loads(row[1]))
-    turn = [
-        {
-            "role": "user",
-            "content": user_text(req.prompt, "(a long text, read in pieces)" if req.long else req.context),
-        },
-        {"role": "assistant", "content": row[2]},
-    ]
-    return Tier(row[0]), trim([*req.history, *turn]), req.untrusted or req.long or bool(req.context)
+    turns, untrusted = [], False
+    for _, asked, context, long, marked, answer in rows:
+        untrusted = untrusted or bool(marked or long or context)
+        kept = "(a long text, read in pieces)" if long else context or ""
+        turns += [{"role": "user", "content": user_text(asked, kept)}, {"role": "assistant", "content": answer}]
+    return Tier(rows[-1][0]), window(turns, prompt, HISTORY_CHARS), untrusted
 
 
-def trim(history: list[dict[str, str]]) -> list[dict[str, str]]:
-    while history and sum(len(h["content"]) for h in history) > HISTORY_CHARS:
-        history = history[2:]
-    return history
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"\w+", text.lower()) if len(w) > 3 or any(c.isdigit() for c in w)}
 
 
-def recent(history: list[dict[str, str]], prompt: str) -> list[dict[str, str]]:
-    """What a local model reads of a long conversation: the newest turn, attached files, then the turns that share words
-    with the question, then the newest of the rest. Nothing is cut inside a turn, and the saved conversation stays whole."""
-    if sum(len(h["content"]) for h in history) <= LOCAL_CHARS:
+def parts(text: str, prompt: str, room: int) -> str:
+    """The beginning of a long text and the pieces that share rare words with the question, in their order."""
+    if len(text) <= room:
+        return text
+    pieces = split(text, PIECE)
+    said = [_words(p) for p in pieces]
+    worth = {w: 1 / n for w in _words(prompt) if (n := sum(w in s for s in said))}
+    score = [sum(v for w, v in worth.items() if w in s) for s in said]
+    left, keep = room - len(SHORTENED) - 2, set()
+    for i in sorted(range(len(pieces)), key=lambda i: (i > 0, -score[i], i)):
+        need = len(pieces[i]) + 5
+        if need <= left:
+            keep.add(i)
+            left -= need
+    out = [SHORTENED]
+    for i in sorted(keep):
+        out.append(pieces[i] if i - 1 in keep or not i else f"[…]\n{pieces[i]}")
+    return "\n".join(out)
+
+
+def _shorten(content: str, prompt: str, room: int) -> str:
+    """A turn whose document has only the parts that fit. The rest of the turn stays as it is."""
+    head, _, rest = content.partition(f"{DOCUMENT}\n")
+    data, _, tail = rest.partition("\n")  # a JSON string has no line break of its own
+    left, text = room - len(content) + len(data), json.loads(data)
+    size = left
+    while len(cut := json.dumps(parts(text, prompt, size), ensure_ascii=False)) > left and size > PIECE:
+        size -= max(len(cut) - left, PIECE // 2)  # quotes and line breaks take more room in JSON
+    return f"{head}{DOCUMENT}\n{cut}\n{tail}"
+
+
+def window(history: list[dict[str, str]], prompt: str, room: int) -> list[dict[str, str]]:
+    """What a model reads of a conversation: the newest turn, attached files, then the turns that share words with the
+    question, then the newest of the rest. Only a file that is too long is cut. The saved conversation stays whole."""
+    if sum(len(h["content"]) for h in history) <= room:
         return history
     turns = [history[i : i + 2] for i in range(0, len(history), 2)]
     size = [sum(len(h["content"]) for h in t) for t in turns]
     last = len(turns) - 1
-    keep = {last} | {i for i, t in enumerate(turns) if DOCUMENT in t[0]["content"]}
-    asked = set(re.findall(r"\w{4,}", prompt.lower()))
-    said = [set(re.findall(r"\w{4,}", " ".join(h["content"] for h in t).lower())) for t in turns]
+    keep, files = {last}, HISTORY_CHARS  # files may take more than the room of a model on this Mac
+    for i in range(last, -1, -1):
+        if DOCUMENT not in turns[i][0]["content"]:
+            files -= size[i] if i == last else 0
+            continue
+        if size[i] > files > MIN_FILE:
+            ask, answer = turns[i]
+            short = _shorten(ask["content"], prompt, min(CUT_FILE, max(files - len(answer["content"]), MIN_FILE)))
+            turns[i] = [{**ask, "content": short}, answer]
+            size[i] = len(short) + len(answer["content"])
+        if i == last or size[i] <= files:
+            keep.add(i)
+            files -= size[i]
+    asked = _words(prompt)
+    said = [_words(" ".join(h["content"] for h in t)) for t in turns]
     common = {w for w in asked if sum(w in s for s in said) > max(2, len(turns) // 2)}  # says little about any one turn
-    left = LOCAL_CHARS - sum(size[i] for i in keep)
+    left = room - sum(size[i] for i in keep)
     for i in sorted(set(range(last)) - keep, key=lambda i: (-len((asked - common) & said[i]), -i)):
-        if size[i] <= left:
+        if size[i] <= left and DOCUMENT not in turns[i][0]["content"]:
             keep.add(i)
             left -= size[i]
     return [h for i in sorted(keep) for h in turns[i]]
+
+
+def recent(history: list[dict[str, str]], prompt: str) -> list[dict[str, str]]:
+    """What a model on this Mac reads of a long conversation, since it reads slowly."""
+    return window(history, prompt, LOCAL_CHARS)
+
+
+def forget(store: Store, chat: str) -> int:
+    """Delete one conversation, and the copies of it that other tables hold. Backups keep theirs until they rotate."""
+    db = store.db
+    asked = "json_extract(request,'$.prompt')"  # a comparison is kept without a conversation
+    q = f"SELECT id,answer FROM answers WHERE chat=?1 OR (chat='' AND {asked} IN (SELECT {asked} FROM answers WHERE chat=?1))"
+    rows = db.execute(q, (chat,)).fetchall() if chat else []
+    if not rows:
+        raise TalkError("no such conversation")
+    db.commit()
+    db.execute("PRAGMA secure_delete=ON")
+    db.executemany("DELETE FROM cache WHERE response=?", [(a,) for _, a in rows])
+    db.executemany("DELETE FROM eval_cases WHERE id=?", [(f"flagged-{i}",) for i, _ in rows])
+    db.execute("DELETE FROM jobs WHERE json_extract(request,'$.chat')=? AND status!='running'", (chat,))
+    db.executemany("DELETE FROM answers WHERE id=?", [(i,) for i, _ in rows])
+    db.commit()
+    db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+    return len(rows)
 
 
 def again(store: Store, aid: int | None, model: str | None, prompt: str | None) -> Request:
