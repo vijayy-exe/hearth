@@ -262,6 +262,31 @@ turns = [
   ["The service number is on the door, and the contract is number 88-213", "Have the contract number ready."],
 ]
 [[chat]]
+id = "readcontract"
+days = 50
+turns = [
+  ["Who pays if it is late", "The carpenter, 50 for each day after the second week.", "kitchen-contract.pdf"],
+]
+[[chat]]
+id = "readlab"
+days = 30
+turns = [
+  ["Is anything too high", "Only the ferritin, slightly.", "blood-test-may.pdf"],
+]
+[[chat]]
+id = "readpolicy"
+days = 36
+turns = [
+  ["Is water damage covered", "Yes, up to 40,000, but not from open windows.", "warta-policy.pdf"],
+]
+[[chat]]
+id = "readspec"
+days = 44
+turns = [
+  ["What is the limit for each minute", "600 requests, then the service answers with 429.", "kestrel-api.md"],
+]
+
+[[chat]]
 id = "novel"
 days = 4
 pad = 5
@@ -696,3 +721,20 @@ q = "What is a good warm up before running?"
 [[question]]
 kind = "none"
 q = "How do I make a simple tomato sauce?"
+
+[[question]]
+kind = "file"
+q = "What did kitchen-contract.pdf say?"
+need = ["50 for each day"]
+[[question]]
+kind = "file"
+q = "What was the result of my blood test?"
+need = ["ferritin"]
+[[question]]
+kind = "file"
+q = "What did we learn from the Warta policy?"
+need = ["40,000"]
+[[question]]
+kind = "file"
+q = "What did I want to know from kestrel-api.md?"
+need = ["600 requests"]

@@ -1,4 +1,5 @@
 # Made up chats and questions, for choosing settings. Nobody in here exists. The sealed set is sealed.toml.
+# A turn is what the person said, the answer, and sometimes the name of an attached file.
 # days: how long ago. need: words that must reach the model. old: an outdated value. in: asked inside that chat.
 
 [[chat]]
@@ -154,6 +155,20 @@ days = 7
 turns = [
   ["We practise in the cellar of the music school, the door code is 5813", "Keep the code out of group messages."],
   ["Fridays from seven to ten", "Three hours are enough for the whole set and one new song."],
+]
+
+[[chat]]
+id = "readlease"
+days = 29
+turns = [
+  ["How long is the notice period", "Three months, always to the end of a quarter.", "lease-seestrasse.pdf"],
+]
+
+[[chat]]
+id = "readmanual"
+days = 16
+turns = [
+  ["What does the red light mean", "The tubes are still cold. Wait for a minute.", "amp-manual.pdf"],
 ]
 
 # A long conversation, where the beginning is out of reach for a short window
@@ -320,3 +335,11 @@ q = "How long should I boil an egg?"
 [[question]]
 kind = "none"
 q = "Which countries border Switzerland?"
+[[question]]
+kind = "file"
+q = "What did we find in lease-seestrasse.pdf?"
+need = ["end of a quarter"]
+[[question]]
+kind = "file"
+q = "What did I ask about the amp manual?"
+need = ["tubes are still cold"]
