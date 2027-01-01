@@ -215,6 +215,7 @@ def gather(store: Store, req: Request, tier: Tier, settings: Settings | None = N
         if (
             share[r] < (need if len(has) < 2 or personal else need * 0.8)
             and not (len(parts) > 1 and has & parts)
+            and not (len(has) > 2 and len(has) >= 0.7 * len(set(terms) - ASKS))  # nearly all of it, though none is rare
             and r not in pins
         ):
             continue
@@ -229,6 +230,9 @@ def gather(store: Store, req: Request, tier: Tier, settings: Settings | None = N
     why_of = {r: "pinned" if r in pins else "words" for r in ok}
     if o.links:
         _follow(db, req, tier, o, score, ok, why_of, chat_of, total, skip | {_ref(0)})
+    for src, dst in db.execute("SELECT src,dst FROM edge WHERE kind='recalled'").fetchall() if len(ok) > 1 else []:
+        if dst.startswith(("answer:", "note:")) and _row(src) in ok and _row(dst) in ok:
+            del ok[_row(src)]  # it was made from the other one, which says it better
     for r, x in ok.items():
         score[r] *= 1 + 0.1 * math.exp(-max(0, now - x.ts) / 86400 / 30)
     # A question can be about two things, so a result that has words which no better one has comes earlier.
@@ -268,8 +272,9 @@ def _follow(
         else:
             text = db.execute("SELECT text FROM notes WHERE id=?", (r // ROOM,)).fetchone()[0]
         for w in _rare(text[:1000], set()):
-            got = rows(db, f'"{w}"', {CHAT, NOTE})
-            if 1 < len(got) <= max(5, total // 50):
+            few = max(5, total // 50)
+            got = rows(db, f'"{w}"', {CHAT, NOTE}, few + 1)
+            if 1 < len(got) <= few:
                 for n in got:
                     if n != r:
                         more[n] = max(more.get(n, 0), score[r] * 0.55 if r == first[0] else score[r] * 0.45)

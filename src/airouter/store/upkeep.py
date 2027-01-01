@@ -11,13 +11,15 @@ from .db import Store, today
 
 DEFAULTS = {"answers_days": 90, "cache_days": 30, "jobs_days": 30, "ledger_days": 0}
 WHERE = {
-    "answers": "state != 'flagged'",  # waiting for a review
+    # Kept: what waits for a review, and what a person pinned.
+    "answers": "state != 'flagged' AND 'answer:'||id NOT IN (SELECT dst FROM edge WHERE kind='pinned')",
     "cache": "1",
     "jobs": "status IN ('done','failed')",
     "ledger": "1",
 }
 EXPORTED = [
     "answers",
+    "edge",
     "notes",
     "projects",
     "reminders",

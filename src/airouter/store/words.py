@@ -55,6 +55,7 @@ def setup(db: Any, sources: tuple[Source, ...]) -> None:
         db.commit()
 
 
-def rows(db: Any, match: str, codes: set[int]) -> set[int]:
-    found = {r[0] for r in db.execute("SELECT rowid FROM recall WHERE recall MATCH ?", (match,))}
+def rows(db: Any, match: str, codes: set[int], most: int = -1) -> set[int]:
+    """Where a word is. With `most`, stop there, for a caller that only wants words that are rare."""
+    found = {r[0] for r in db.execute("SELECT rowid FROM recall WHERE recall MATCH ? LIMIT ?", (match, most))}
     return found if len(codes) == ROOM else {r for r in found if r % ROOM in codes}
