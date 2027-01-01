@@ -1,0 +1,438 @@
+# A second sealed set. The first one was looked at once and then two things were fixed, so its later numbers flatter.
+# Written before this set was ever measured. Shorter questions, more the way people type.
+
+[[chat]]
+id = "boat1"
+days = 75
+turns = [
+  ["I bought a small sailing boat called Tern, she is 5.8 metres long", "Check the rigging first, then the hull below the waterline."],
+  ["The berth is number 14 at Hafen Nord, 610 for the season", "Ask whether power and water are included."],
+  ["The outboard motor is a 4 hp Mariner", "Flush it with fresh water after each trip."],
+]
+[[chat]]
+id = "boat2"
+days = 33
+turns = [
+  ["We had to change the berth, Tern is at number 31 now", "Tell the insurer, the berth is often in the policy."],
+]
+[[chat]]
+id = "boat3"
+days = 9
+turns = [
+  ["Antifouling paint for Tern, which colour did sailors use in the past", "Red, since copper oxide was in it."],
+]
+[[chat]]
+id = "choir"
+days = 68
+turns = [
+  ["I sing tenor in the Lumen choir, we rehearse in Saint Anna on Mondays", "Warm up your voice on the way."],
+  ["The conductor is Mirela Dobre", "Ask her for the marked score."],
+  ["Our concert on 6 December includes Lauridsen", "Practise the long lines on one breath."],
+]
+[[chat]]
+id = "choir2"
+days = 21
+turns = [
+  ["Mirela stopped, the new conductor is Jonas Ek", "Give him a few weeks, every conductor breathes differently."],
+]
+[[chat]]
+id = "roof"
+days = 64
+turns = [
+  ["The roofer Dachwerk Huber found rot in two beams", "Ask for photos and a separate price for the beams."],
+  ["They want 4,750 for it", "Get a second offer, that is a lot for two beams."],
+]
+[[chat]]
+id = "roof2"
+days = 41
+turns = [
+  ["A second offer for the beams came from Zimmerei Lang, 3,900", "Ask how long each of them gives a guarantee."],
+  ["We chose Lang", "Put the start date in the contract."],
+]
+[[chat]]
+id = "solar"
+days = 38
+turns = [
+  ["The solar panels make 5.2 kilowatts at most, and the inverter is a Fronius", "In winter expect a tenth of that on dark days."],
+]
+[[chat]]
+id = "masters"
+days = 59
+turns = [
+  ["I applied for a master in hydrology at Wageningen and at Uppsala", "Both are strong. Compare the field courses."],
+  ["Wageningen needs my language test by 1 March", "Book the test in January, places go fast."],
+  ["My motivation letter is about floods in the Ahr valley", "Start with one scene, then the question you want to answer."],
+]
+[[chat]]
+id = "masters2"
+days = 14
+turns = [
+  ["Uppsala said yes, Wageningen said no", "Congratulations. Answer Uppsala before their deadline."],
+  ["I start on 30 August", "Look for a room now, August is late."],
+]
+[[chat]]
+id = "grandpa"
+days = 53
+turns = [
+  ["Grandpa Otto turns 90 on 17 May", "A small book of photos is a fine gift."],
+  ["He was a railway signalman in Linz", "Then a signal lamp on the cake would make him smile."],
+]
+[[chat]]
+id = "meds"
+days = 47
+turns = [
+  ["Otto takes Bisoprolol in the morning and a blood thinner in the evening", "Keep a list of both in his wallet."],
+]
+[[chat]]
+id = "shop"
+days = 45
+turns = [
+  ["My online shop sells hand made notebooks, and it runs on Shopify", "Show the paper up close, that sells notebooks."],
+  ["The best seller is the grey A5 one, 19 each", "Offer it in a set of three."],
+  ["I ship with DPD from Mondays to Thursdays", "Say so on the product page."],
+]
+[[chat]]
+id = "shop2"
+days = 18
+turns = [
+  ["We switched the shop from Shopify to WooCommerce because of the fees", "Keep the old addresses working with redirects."],
+  ["The notebooks cost 22 now", "Tell your regular customers first."],
+]
+[[chat]]
+id = "paper"
+days = 29
+turns = [
+  ["The paper for the notebooks is from Gmund, 120 grams", "Good for fountain pens."],
+]
+[[chat]]
+id = "dog"
+days = 56
+turns = [
+  ["Our dog Bruno is a seven year old beagle", "Watch his weight, beagles eat anything."],
+  ["He must not have chicken, it gives him a rash", "Then try lamb or fish."],
+  ["Silke walks him at noon on weekdays", "Give her a spare key and the vet's number."],
+]
+[[chat]]
+id = "stats"
+days = 31
+turns = [
+  ["What is a p value", "How surprising the data would be if there were no effect."],
+  ["And a confidence interval", "A range that would hold the true value in most repeats."],
+]
+[[chat]]
+id = "pi"
+days = 26
+turns = [
+  ["The Raspberry Pi in the cellar measures the water level and sends it every ten minutes", "Put the sensor in a tube, so that waves do not disturb it."],
+  ["Its name on the network is pegel", "Give it a fixed address as well."],
+]
+[[chat]]
+id = "pi2"
+days = 12
+turns = [
+  ["The cellar sensor sends every five minutes now, no longer every ten", "Check that the card does not fill up twice as fast."],
+]
+[[chat]]
+id = "loan"
+days = 24
+turns = [
+  ["I lent Farid 300 for his visa", "Write down when he wants to pay it back."],
+  ["He pays back 50 a month from February", "Then he is done in July."],
+]
+[[chat]]
+id = "coat"
+days = 20
+turns = [
+  ["Write a short text to sell my winter coat", "Warm wool coat, worn for one winter, looking for a new owner."],
+  ["It is size M and navy", "Warm navy wool coat in size M, worn for one winter."],
+]
+[[chat]]
+id = "readdiagram"
+days = 35
+turns = [
+  ["Which wire goes to the pump", "The brown one, through the 10 amp fuse.", "tern-wiring.pdf"],
+]
+[[chat]]
+id = "readletter"
+days = 13
+turns = [
+  ["What do they still want from me", "A certified copy of the diploma, by post.", "uppsala-letter.pdf"],
+]
+[[chat]]
+id = "game"
+days = 5
+pad = 5
+turns = [
+  ["I design a board game about beekeeping for two to five players, a round takes 40 minutes", "A clear frame. Let bees be workers and the weather be the opponent."],
+  ["The winner has the most honey after eight turns", "Show the eight turns as a season on the board."],
+  ["Ola draws the cards", "Agree on a size and a frame before she starts."],
+  ["The publisher Kettu wants a prototype by 20 March", "Send a simple one early, they judge the idea and not the art."],
+  ["How could the weather work", "A deck of weather cards, one is turned over in each round."],
+  ["Give me ideas for events", "A swarm, a late frost, a neighbour with a sweet tooth."],
+  ["Is frost too harsh", "Let it cost a turn and not a hive."],
+  ["How do I test the balance", "Play it ten times and write down who wins from which seat."],
+  ["What makes a rule book good", "One example for each rule, and a page that fits the first game."],
+  ["Write the first line of the rules", "You keep bees at the edge of a small town, and summer is short."],
+  ["Shorter", "You keep bees, and summer is short."],
+  ["How many cards fit a small box", "About 110 with a board folded twice."],
+  ["Which material for the honey", "Amber glass beads feel good and are cheap."],
+  ["Should it have a solo mode", "Only if the weather is a good enough opponent."],
+]
+
+[[question]]
+kind = "one"
+q = "how long is my boat"
+need = ["5.8 metres"]
+[[question]]
+kind = "one"
+q = "what motor does Tern have"
+need = ["Mariner"]
+[[question]]
+kind = "one"
+q = "which voice do I sing"
+need = ["tenor"]
+[[question]]
+kind = "one"
+q = "where does the choir rehearse"
+need = ["Saint Anna"]
+[[question]]
+kind = "one"
+q = "when is our concert"
+need = ["6 December"]
+[[question]]
+kind = "one"
+q = "who found the rot in the beams"
+need = ["Dachwerk Huber"]
+[[question]]
+kind = "one"
+q = "what inverter do we have"
+need = ["Fronius"]
+[[question]]
+kind = "one"
+q = "how much power do our solar panels make"
+need = ["5.2 kilowatts"]
+[[question]]
+kind = "one"
+q = "what was my motivation letter about"
+need = ["Ahr valley"]
+[[question]]
+kind = "one"
+q = "when do I start in Uppsala"
+need = ["30 August"]
+[[question]]
+kind = "one"
+q = "grandpa's birthday?"
+need = ["17 May"]
+[[question]]
+kind = "one"
+q = "what job did Otto have"
+need = ["signalman"]
+[[question]]
+kind = "one"
+q = "which pills does Otto take in the morning"
+need = ["Bisoprolol"]
+[[question]]
+kind = "one"
+q = "which notebook sells best"
+need = ["grey A5"]
+[[question]]
+kind = "one"
+q = "which carrier do I ship with"
+need = ["DPD"]
+[[question]]
+kind = "one"
+q = "where is the paper for the notebooks from"
+need = ["Gmund"]
+[[question]]
+kind = "one"
+q = "what breed is Bruno"
+need = ["beagle"]
+[[question]]
+kind = "one"
+q = "which food gives the dog a rash"
+need = ["chicken"]
+[[question]]
+kind = "one"
+q = "who walks the dog at noon"
+need = ["Silke"]
+[[question]]
+kind = "one"
+q = "what is the pi in the cellar called"
+need = ["pegel"]
+[[question]]
+kind = "one"
+q = "how much did I lend Farid"
+need = ["300"]
+[[question]]
+kind = "one"
+q = "what size is the coat I am selling"
+need = ["size M"]
+
+[[question]]
+kind = "two"
+q = "What do the berth and the beams cost?"
+need = ["610 for the season", "3,900"]
+[[question]]
+kind = "two"
+q = "Which universities did I apply to, and which one took me?"
+need = ["Wageningen and at Uppsala", "Uppsala said yes"]
+[[question]]
+kind = "two"
+q = "On which day is choir, and on which days do I ship?"
+need = ["Anna on Mondays", "Mondays to Thursdays"]
+[[question]]
+kind = "two"
+q = "What must the person who walks Bruno not feed him?"
+need = ["Silke", "must not have chicken"]
+[[question]]
+kind = "two"
+q = "When is Otto's birthday and what was his job?"
+need = ["17 May", "signalman"]
+[[question]]
+kind = "two"
+q = "Who did the roof in the end, and for how much?"
+need = ["We chose Lang", "3,900"]
+[[question]]
+kind = "two"
+q = "How much does Farid owe me, and how fast does he pay it back?"
+need = ["300", "50 a month"]
+[[question]]
+kind = "two"
+q = "What paper is in the notebook, and what does one cost?"
+need = ["Gmund", "22 now"]
+
+[[question]]
+kind = "changed"
+q = "which berth is Tern in"
+need = ["number 31"]
+old = ["number 14"]
+[[question]]
+kind = "changed"
+q = "who conducts the choir"
+need = ["Jonas Ek"]
+old = ["Mirela Dobre"]
+[[question]]
+kind = "changed"
+q = "what does my shop run on"
+need = ["WooCommerce"]
+old = ["runs on Shopify"]
+[[question]]
+kind = "changed"
+q = "how often does the cellar sensor send"
+need = ["every five minutes"]
+old = ["every ten minutes"]
+[[question]]
+kind = "changed"
+q = "price of my notebooks"
+need = ["22 now"]
+old = ["19 each"]
+[[question]]
+kind = "past"
+q = "who was the conductor before Jonas"
+need = ["Mirela"]
+[[question]]
+kind = "past"
+q = "what did the shop run on before WooCommerce"
+need = ["Shopify"]
+[[question]]
+kind = "past"
+q = "what was the first offer for the beams"
+need = ["4,750"]
+
+[[question]]
+kind = "early"
+in = "game"
+q = "how many players can play"
+need = ["two to five players"]
+[[question]]
+kind = "early"
+in = "game"
+q = "who is the artist"
+need = ["Ola draws"]
+[[question]]
+kind = "early"
+in = "game"
+q = "when does Kettu need it"
+need = ["20 March"]
+[[question]]
+kind = "early"
+in = "game"
+q = "how do you win"
+need = ["most honey"]
+
+[[question]]
+kind = "file"
+q = "what did tern-wiring.pdf say about the pump"
+need = ["brown one"]
+[[question]]
+kind = "file"
+q = "what was in the letter from Uppsala"
+need = ["certified copy"]
+
+[[question]]
+kind = "never"
+q = "what is Silke's phone number"
+[[question]]
+kind = "never"
+q = "what did I pay for the boat"
+
+[[question]]
+kind = "none"
+q = "how do vaccines work"
+[[question]]
+kind = "none"
+q = "write a birthday wish for a colleague"
+[[question]]
+kind = "none"
+q = "difference between tcp and udp"
+[[question]]
+kind = "none"
+q = "what is the tallest mountain in Europe"
+[[question]]
+kind = "none"
+q = "how do I cook rice"
+[[question]]
+kind = "none"
+q = "translate I am late into French"
+[[question]]
+kind = "none"
+q = "who wrote Crime and Punishment"
+[[question]]
+kind = "none"
+q = "why does bread rise"
+[[question]]
+kind = "none"
+q = "give me a workout for 20 minutes"
+[[question]]
+kind = "none"
+q = "what does GDP mean"
+[[question]]
+kind = "none"
+q = "is a tomato a fruit"
+[[question]]
+kind = "none"
+q = "regex for an email address"
+[[question]]
+kind = "none"
+q = "how far is the moon"
+[[question]]
+kind = "none"
+q = "summarize the plot of Hamlet"
+[[question]]
+kind = "none"
+q = "what year did the Berlin wall fall"
+[[question]]
+kind = "none"
+q = "best way to learn touch typing"
+[[question]]
+kind = "none"
+q = "how do I center a div"
+[[question]]
+kind = "none"
+q = "what is the speed of light"
+[[question]]
+kind = "none"
+q = "name three types of clouds"
+[[question]]
+kind = "none"
+q = "can dogs eat grapes"

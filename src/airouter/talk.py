@@ -12,6 +12,7 @@ from .longread import split
 from .providers.base import DOCUMENT, user_text
 from .store.db import Store
 from .types import EXPOSURE, Request, Tier
+from .wording import excerpt
 
 HISTORY_CHARS = 12_000
 LOCAL_CHARS = 4_000  # of earlier turns for a model on this Mac, which reads all of them again for each question
@@ -111,7 +112,7 @@ def _shorten(content: str, prompt: str, room: int) -> str:
 
 def window(history: list[dict[str, str]], prompt: str, room: int) -> list[dict[str, str]]:
     """What a model reads of a conversation: the newest turn, attached files, then the turns that share words with the
-    question, then the newest of the rest. Only a file that is too long is cut. The saved conversation stays whole."""
+    question, then the short form of the others, newest first. The saved conversation stays whole."""
     if sum(len(h["content"]) for h in history) <= room:
         return history
     turns = [history[i : i + 2] for i in range(0, len(history), 2)]
@@ -134,11 +135,18 @@ def window(history: list[dict[str, str]], prompt: str, room: int) -> list[dict[s
     said = [_words(" ".join(h["content"] for h in t)) for t in turns]
     common = {w for w in asked if sum(w in s for s in said) > max(2, len(turns) // 2)}  # says little about any one turn
     left = room - sum(size[i] for i in keep)
-    if size[0] <= min(left, room // 4) and DOCUMENT not in turns[0][0]["content"]:  # it says what this is all about
-        left -= 0 if 0 in keep else size[0]
-        keep.add(0)
-    for i in sorted(set(range(last)) - keep, key=lambda i: (-len((asked - common) & said[i]), -i)):
-        if size[i] <= left and DOCUMENT not in turns[i][0]["content"]:
+    for i in sorted(set(range(last)) - keep, key=lambda i: (-len((asked - common) & said[i]), i > 0, -i)):
+        if DOCUMENT in turns[i][0]["content"]:
+            continue
+        fits = (asked - common) & said[i]
+        if not fits or size[i] > left // 2:  # what was said then, and the part of the answer that matters
+            most = (800, 800) if fits else (400, 160)
+            turns[i] = [
+                {**h, "content": excerpt(h["content"], sorted(fits), n, True)}
+                for h, n in zip(turns[i], most, strict=True)
+            ]
+            size[i] = sum(len(h["content"]) for h in turns[i])
+        if size[i] <= left:
             keep.add(i)
             left -= size[i]
     return [h for i in sorted(keep) for h in turns[i]]

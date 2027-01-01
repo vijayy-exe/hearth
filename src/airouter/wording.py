@@ -26,3 +26,29 @@ def pattern(words: list[str]) -> re.Pattern[str]:
 
     each = "|".join(stem(w) + (r"\w{0,4}" if len(w) > 2 else "") for w in sorted(words, key=len, reverse=True))
     return re.compile(rf"\b(?:{each})\b", re.IGNORECASE) if words else re.compile(r"(?!)")
+
+
+def excerpt(text: str, terms: list[str], size: int, whole: bool = False) -> str:
+    """Whole sentences that have words of the question. With none of them, the first sentence.
+
+    What a person said is kept whole if it fits. Of an answer only the sentences that matter are worth their tokens."""
+    text = " ".join(text.split())
+    if whole and len(text) <= size:
+        return text
+    parts = re.split(r"(?<=[.!?;:])\s+", text)
+    find = pattern(terms)
+    points = [len({m[0].lower()[:4] for m in find.finditer(p)}) for p in parts]
+    keep, left = set[int](), size
+    for i in sorted(range(len(parts)), key=lambda i: (-points[i], i))[:3]:
+        if (points[i] or not keep) and len(parts[i]) < left:
+            keep.add(i)
+            left -= len(parts[i]) + 3
+    if not keep:  # one endless sentence
+        at = max(range(len(parts)), key=lambda i: (points[i], -i))
+        m = find.search(parts[at])
+        start = max(0, (m.start() if m else 0) - size // 4)
+        return ("…" if start else "") + parts[at][start : start + size].strip() + "…"
+    out = ""
+    for i in sorted(keep):
+        out += ("" if i == 0 or i - 1 in keep else "… ") + parts[i] + " "
+    return out.strip() + ("" if len(parts) - 1 in keep else " …")
