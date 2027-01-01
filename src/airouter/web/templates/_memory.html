@@ -1,0 +1,11 @@
+{% if x %}
+<details class="memory"><summary>{% if x.used %}Used {{ x.used|length }} earlier {{ "note" if x.used|length == 1 else "notes" }}, about {{ x.tokens }} tokens{% else %}Used no earlier notes{% endif %}{% if x.withheld %}. {{ x.withheld.values()|sum }} held back{% endif %}</summary>
+{% if x.used %}<ul>{% for u in x.used %}
+<li data-ref="{{ u.ref }}">{% if u.link %}<a href="{{ u.link }}">{{ u.said|short(110) }}</a>{% else %}{{ u.said|short(110) }}{% endif %} <small class="dim">{{ u.day }}{% if u.tier %}, {{ u.tier }}{% endif %}</small>
+{% if u.day %}<span class="acts"><button type="button" class="plain" data-do="leave-out">Answer without it</button>
+<button type="button" class="plain" data-do="{{ "unpin" if u.pinned else "pin" }}" title="A pinned note is kept for good, and found before others">{{ "Unpin" if u.pinned else "Pin" }}</button>
+{% if u.old %}<button type="button" class="plain" data-do="replaced" data-new="{{ u.old }}" title="Use only the newer one from now on">It changed, use the newer one</button>{% endif %}</span>{% endif %}</li>
+{% endfor %}</ul>{% endif %}
+{% if x.withheld %}<p class="dim">Held back: {% for why, n in x.withheld.items() %}{{ n }} {{ why }}{% if not loop.last %}, {% endif %}{% endfor %}. The model did not get these.</p>{% endif %}
+</details>
+{% endif %}

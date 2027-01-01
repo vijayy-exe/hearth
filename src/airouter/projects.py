@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from .store.db import Store
 from .types import EXPOSURE, Tier
 
+
 class ProjectError(Exception):
     pass
 

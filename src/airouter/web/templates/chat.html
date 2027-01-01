@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import mark %}
-{% macro tools(id, model, rating) %}
+{% macro tools(id, model, rating, pinned=False) %}
 <div class="tools" data-id="{{ id }}">
   <span class="by">{{ model|name }}</span>
   <button type="button" class="plain" data-do="why">Why this model</button>
@@ -8,6 +8,7 @@
   <button type="button" class="plain" data-do="down" aria-pressed="{{ 'true' if rating == -1 else 'false' }}">Bad</button>
   <button type="button" class="plain" data-do="flag">Flag</button>
   <button type="button" class="plain" data-do="copy">Copy</button>
+  <button type="button" class="plain" data-do="{{ "unpin" if pinned else "pin" }}" title="Keep this answer for good, and find it first in later chats">{{ "Unpin" if pinned else "Pin" }}</button>
   <button type="button" class="plain" data-do="redo">Again</button>
   <button type="button" class="plain" data-do="compare">Compare</button>
   <button type="button" class="plain" data-do="check" title="Let a second model check this answer">Check</button>
@@ -25,7 +26,7 @@
     <div id="log" aria-live="polite">
       {% for t in turns %}
       <article class="you"><p>{{ t.q.prompt }}</p>{% if t.q.context %}<p class="dim">with {{ "{:,}".format(t.q.context|length) }} characters of attached text</p>{% endif %}</article>
-      <article class="reply"><div class="body">{{ t.answer|markdown }}</div>{{ tools(t.id, t.model, t.rating) }}</article>
+      <article class="reply"><div class="body">{{ t.answer|markdown }}</div>{% if t.q.used %}<p class="sources">Sources: {% for u in t.q.used %}{{ u.split(":", 1)[1].split("/")[-1]|replace("_", " ") }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}{{ tools(t.id, t.model, t.rating, t.pinned) }}{% with x = t.memory %}{% include "_memory.html" %}{% endwith %}</article>
       {% else %}
       <div class="empty" id="empty">{{ mark() }}<h1>What can I help with?</h1><p>Private questions stay on this Mac.</p></div>
       {% endfor %}
@@ -39,13 +40,14 @@
         <label>Model <select name="model" id="model"><option value="">automatic</option>{% for m in models %}<option value="{{ m.id }}" data-kind="{{ "mac" if m.local else "paid" if m.paid else "free" }}"{% if m.paid %} data-note="Charged to your account. ${{ "%.2f"|format(spent) }} of ${{ "%.2f"|format(m.spend_limit) }} used this month."{% endif %}>{{ m.id|name }}{% if m.paid %} (paid){% endif %}</option>{% endfor %}</select></label>
         <label>Sources <select name="folder"><option value="">none</option><option value="@all">everything here</option>{% if desk %}<option value="@desk">mail and calendar</option>{% endif %}{% if web %}<option value="@web">Wikipedia</option>{% endif %}{% for f in folders %}<option value="{{ f }}">{{ f.split("/")[-1] }}</option>{% endfor %}</select></label>
         {% if projects %}<label>Project <select name="project" id="project"><option value="">none</option>{% for p in projects %}<option data-tier="{{ p.tier.value }}">{{ p.name }}</option>{% endfor %}</select></label>{% endif %}
+        <label title="Private questions can use fitting notes from your earlier private chats. Public ones only from public chats, and only if you tick this"><input type="checkbox" name="memory" id="memory" data-on="{{ "true" if memory else "false" }}"{% if not saving %} disabled{% endif %}> Earlier chats</label>
         <label><input type="checkbox" name="think"> Think first</label>
         <label><input type="checkbox" name="long"> Long read</label>
         <label class="button quiet">Attach<input type="file" id="attach" multiple class="hidden-file"></label>
         <button type="submit" id="send">Send</button>
         <button type="button" id="stop" hidden>Stop</button>
       </div>
-      <p class="dim" id="tier-note"></p>
+      <div class="row foot"><p class="dim" id="tier-note"></p>{% if turns %}<button type="button" class="plain" id="forget">Delete this chat</button>{% endif %}</div>
     </form>
   </section>
   <aside class="drawer" id="drawer" aria-label="Details" hidden></aside>

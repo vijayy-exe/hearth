@@ -52,6 +52,7 @@ def chat(project: str = typer.Option(None, "--project")):
     cid, last = uuid.uuid4().hex, None  # last is the request behind the newest answer
     history: list[dict[str, str]] = []
     attached: list[str] = []
+    names: list[str] = []  # of the attached files
     model: str | None = None
     think = untrusted = False
     typer.echo("\nHearth. Private by default: answers come from this Mac. /help for commands.")
@@ -86,7 +87,7 @@ def chat(project: str = typer.Option(None, "--project")):
                 return
             if cmd in ("/new", "/public", "/internal", "/private"):
                 # A tier change always clears history, so private turns cannot travel to a cloud model.
-                history, attached, untrusted, last = [], [], False, None
+                history, attached, names, untrusted, last = [], [], [], False, None
                 cid = uuid.uuid4().hex
                 tier = Tier(cmd[1:]) if cmd != "/new" else tier
                 typer.echo(f"New {tier.value} conversation.")
@@ -95,6 +96,7 @@ def chat(project: str = typer.Option(None, "--project")):
             if cmd == "/file":
                 try:
                     attached.append(s.read(Path(arg).expanduser(), root, *extra))
+                    names.append(Path(arg).name)
                     typer.echo(f"Attached {arg} to your next message.")
                 except (FileRefused, OSError) as e:
                     typer.echo(f"refused: {e}")
@@ -162,6 +164,8 @@ def chat(project: str = typer.Option(None, "--project")):
                     long=long,
                     untrusted=untrusted,
                     chat=cid,
+                    project=p.name if p else "",
+                    used=[f"file:{n}" for n in names],
                 )
             pages: list[facts.Page] = []
             try:
@@ -185,4 +189,4 @@ def chat(project: str = typer.Option(None, "--project")):
                 {"role": "user", "content": user_text(req.prompt, kept)},
                 {"role": "assistant", "content": answer},
             ]
-            attached = []
+            attached, names = [], []

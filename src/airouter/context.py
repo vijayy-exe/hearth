@@ -31,9 +31,15 @@ CHANGED = re.compile(
     r"(?:my|our|the) new|replaced?|postponed|rescheduled|(?:deadline|date|meeting|plan)s? (?:has |have )?(?:moved|changed)|we took the other|turned out|correction|actually)\b", re.IGNORECASE
 )  # fmt: skip
 MINE = re.compile(r"\b(?:my|mine|our|ours|we|us|(?:did|do|am|have|had|was|will|must) i|i (?:said|told|wanted?|planned?|asked))\b", re.IGNORECASE)  # fmt: skip
-ASKS = set("""much many long often far per each again name called kind type list write explain translate give tell describe make
-use using want need know good best way first before after""".split())  # say how a question is asked more than what it is about
-ADVICE = re.compile(r"\b(?:how|what) (?:do|can|should|could|would) (?:i|we|you)\b|\b(?:should|could) (?:i|we)\b", re.IGNORECASE)
+# These say how a question is asked more than what it is about.
+ASKS = {
+    "much", "many", "long", "often", "far", "per", "each", "again", "name", "called", "kind", "type", "list", "write",
+    "explain", "translate", "give", "tell", "describe", "make", "use", "using", "want", "need", "know", "good", "best",
+    "way", "first", "before", "after",
+}  # fmt: skip
+ADVICE = re.compile(
+    r"\b(?:how|what) (?:do|can|should|could|would) (?:i|we|you)\b|\b(?:should|could) (?:i|we)\b", re.IGNORECASE
+)
 GENERAL = re.compile(
     r"^\W*(?:please |can you |could you )?(?:write|give|explain|translate|suggest|list|create|make|draft|compose|tell me (?:a|an|about)|"
     r"what(?:'s| is| are) (?:a|an)|how (?:do|does|to)|why (?:do|does|is|are))\b", re.IGNORECASE
@@ -187,7 +193,8 @@ def gather(store: Store, req: Request, tier: Tier, settings: Settings | None = N
     ids = [r // ROOM for r in best if r % ROOM == CHAT]
     marks = ",".join("?" * len(ids))
     chat_of = {
-        i * ROOM + CHAT: c for i, c in db.execute(f"SELECT id,chat FROM answers WHERE id IN ({marks}) AND chat!=''", ids)
+        i * ROOM + CHAT: c
+        for i, c in db.execute(f"SELECT id,chat FROM answers WHERE id IN ({marks}) AND chat!=''", ids)
     }
     whole: dict[str, dict[str, float]] = {}
     for r, c in chat_of.items():
@@ -268,7 +275,9 @@ def _follow(
                 more[n] = max(more.get(n, 0), score[r] * 0.5)
     for r in first:
         if r % ROOM == CHAT:
-            text = db.execute("SELECT json_extract(request,'$.prompt') FROM answers WHERE id=?", (r // ROOM,)).fetchone()[0]
+            text = db.execute(
+                "SELECT json_extract(request,'$.prompt') FROM answers WHERE id=?", (r // ROOM,)
+            ).fetchone()[0]
         else:
             text = db.execute("SELECT text FROM notes WHERE id=?", (r // ROOM,)).fetchone()[0]
         for w in _rare(text[:1000], set()):
@@ -289,7 +298,9 @@ def _follow(
             continue
         x = label(db, _ref(n))
         if x and not refused(x, req, tier):
-            row = db.execute("SELECT chat FROM answers WHERE id=?", (n // ROOM,)).fetchone() if n % ROOM == CHAT else None
+            row = (
+                db.execute("SELECT chat FROM answers WHERE id=?", (n // ROOM,)).fetchone() if n % ROOM == CHAT else None
+            )
             if row and req.chat and row[0] == req.chat:
                 continue
             ok[n], why_of[n] = x, "link"
@@ -326,16 +337,21 @@ def fit(
             held["replaced"] += 1
             continue
         ident = int(item.ref.split(":")[1])
-        if item.ref.startswith("note"):
-            said, answer, model, rating, state = *db.execute("SELECT text FROM notes WHERE id=?", (ident,)).fetchone(), "", "", 0, ""
-        else:
-            q = "SELECT json_extract(request,'$.prompt'),answer,model,rating,state FROM answers WHERE id=?"
-            said, answer, model, rating, state = db.execute(q, (ident,)).fetchone()
+        q = (
+            "SELECT text,'','',0,'' FROM notes WHERE id=?"
+            if item.ref.startswith("note:")
+            else "SELECT json_extract(request,'$.prompt'),answer,model,rating,state FROM answers WHERE id=?"
+        )
+        said, answer, model, rating, state = db.execute(q, (ident,)).fetchone()
         if not m.local and keyscan.found(f"{said}\n{answer}"):
             held["looks like it holds a key"] += 1
             continue
         each = 420 if n < 2 else 240
-        text = f'you noted: "{excerpt(said, found.words, each, True)}"' if not model else f'the user said: "{excerpt(said, found.words, each, True)}"'
+        text = (
+            f'you noted: "{excerpt(said, found.words, each, True)}"'
+            if not model
+            else f'the user said: "{excerpt(said, found.words, each, True)}"'
+        )
         if model and rating >= 0 and state != "flagged":  # an answer that a person called bad is not repeated
             text += f' The answer was: "{excerpt(answer, found.words, each)}"'
         cost = len(json.dumps(text, ensure_ascii=False)) + 26
@@ -343,7 +359,7 @@ def fit(
             continue
         spent += cost
         dirty = dirty or x.untrusted
-        lines.append((x.ts, item.ref, text, {"ref": item.ref, "why": item.why, "chars": cost, "old": False}))
+        lines.append((x.ts, item.ref, text, {"ref": item.ref, "why": item.why, "chars": cost, "old": ""}))
     lines.sort()
     _doubt(lines)
     receipt: dict[str, Any] = {"used": [x[3] for x in lines], "withheld": {k: v for k, v in held.items() if v}}
@@ -362,7 +378,7 @@ def fit(
 
 def _doubt(lines: list[tuple[float, str, str, dict]]) -> None:
     """Mark what a later line may have changed: it speaks of a change, and of the same thing."""
-    for i, (ts, _, text, _) in enumerate(lines):
+    for i, (ts, ref, text, _) in enumerate(lines):
         said = text.split(' The answer was: "')[0]
         if not CHANGED.search(said):
             continue
@@ -370,4 +386,52 @@ def _doubt(lines: list[tuple[float, str, str, dict]]) -> None:
         for old_ts, _, other, d in lines[:i]:
             theirs = {w[:5] for w in re.findall(r"\w{4,}", other.split(' The answer was: "')[0].lower())}
             if old_ts < ts and len((same & theirs) - {"user", "said", "noted", "with", "that", "from", "this"}) >= 1:
-                d["old"] = True
+                d["old"] = ref
+
+
+def source(store: Store, saved: dict[str, Any]) -> str:
+    """What an answer was given, for a second model that checks it. The same rules hold again."""
+    used = json.loads(saved.get("receipt") or "{}").get("used", [])
+    if not used:
+        return ""
+    req, private = saved["request"], saved["tier"] != Tier.public.value
+    strict = ModelEntry(
+        id="ollama/any" if private else "cloud/any", provider="ollama" if private else "", tiers=[], quality=3
+    )
+    found = Found([Item(x["ref"], 1, x["why"]) for x in used], words(req.prompt), past=True)
+    ask, _ = fit(store, found, req, Tier(saved["tier"]), strict, True)
+    return json.loads(ask.card.split("\n", 1)[1]) if ask.card else ""
+
+
+def explain(store: Store, receipt: str | None) -> dict[str, Any] | None:
+    """A receipt with dates and titles, for the person whose chats these are. None when nothing was looked for."""
+    got = json.loads(receipt or "{}")
+    if not got.get("used") and not got.get("withheld"):
+        return None
+    pins, out = graph.pinned(store.db), []
+    for x in got["used"]:
+        kind, _, n = x["ref"].partition(":")
+        q = (
+            "SELECT text,ts,'private','' FROM notes WHERE id=?"
+            if kind == "note"
+            else "SELECT json_extract(request,'$.prompt'),ts,tier,chat FROM answers WHERE id=?"
+        )
+        row = store.db.execute(q, (int(n),)).fetchone()
+        said, ts, tier, chat = row or ("deleted since", None, "", "")
+        link = f"/?c={chat}" if chat else f"/answer/{n}" if kind == "answer" and row else ""
+        out.append(
+            {**x, "said": said, "day": _day(ts) if ts else "", "tier": tier, "link": link, "pinned": x["ref"] in pins}
+        )
+    return {"used": out, "withheld": got.get("withheld", {}), "tokens": got.get("tokens", 0)}
+
+
+def summary(x: dict[str, Any] | None) -> str:
+    if not x:
+        return ""
+    n, held = len(x["used"]), sum(x["withheld"].values())
+    a = (
+        f"Used {n} earlier {'note' if n == 1 else 'notes'}, about {x['tokens']} tokens"
+        if n
+        else "Used no earlier notes"
+    )
+    return a + (f". {held} held back" if held else "")

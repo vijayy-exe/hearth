@@ -8,7 +8,7 @@ import time
 
 import typer
 
-from . import evals, feedback, second, talk
+from . import context, evals, feedback, second, talk
 from .config import load_toml
 from .policy.engine import find_model
 from .providers.base import ProviderError
@@ -100,9 +100,19 @@ def why_cmd(
         aid = feedback.last_id(s.store)
     except feedback.NothingToMark as e:
         raise fail(str(e)) from e
-    model, raw = s.store.db.execute("SELECT model,decision FROM answers WHERE id=?", (aid,)).fetchone()
+    q = "SELECT model,decision,receipt FROM answers WHERE id=?"
+    model, raw, receipt = s.store.db.execute(q, (aid,)).fetchone()
     typer.echo(f"answer {aid}")
     explain(Decision.model_validate(json.loads(raw)), model)
+    if x := context.explain(s.store, receipt):
+        typer.echo(f"\n{context.summary(x)}")
+        for u in x["used"]:
+            old = f", perhaps changed by {u['old'].partition(':')[2]}" if u["old"] else ""
+            typer.echo(
+                clean(f"  {u['ref'].replace(':', ' '):12} {u['day']:12} {' '.join(u['said'].split())[:80]}{old}")
+            )
+        for why, n in x["withheld"].items():
+            typer.echo(f"  held back: {n}, {why}")
 
 
 async def _answer(s: Session, req: Request, entry: ModelEntry) -> tuple[str, float]:

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from . import context
 from .policy.engine import find_model
 from .providers.base import ProviderError
 from .router.router import decide, refusal
@@ -71,7 +72,7 @@ async def run(
     if model and weights(find_model(model, s.allow)) == weights(saved["model"]):
         raise ProviderError(f"{saved['model']} gave this answer, name another model to check it", retryable=False)
     req = Request(
-        prompt=old.prompt, context=old.context, history=old.history, notes=old.notes, untrusted=old.untrusted,
+        prompt=old.prompt, context=old.context or context.source(s.store, saved), history=old.history, notes=old.notes, untrusted=old.untrusted,
         tier=old.tier, model=model, check=saved["answer"],
     )  # fmt: skip
     others = [m for m in s.allow if weights(m.id) != weights(saved["model"])]

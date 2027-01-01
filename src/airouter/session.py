@@ -216,6 +216,11 @@ class Session:
             sys.stdout.write(clean(chunk))
             sys.stdout.flush()
         print()
+        if req.chat and self.save:
+            q = "SELECT receipt FROM answers WHERE chat=? ORDER BY id DESC LIMIT 1"
+            row = self.store.db.execute(q, (req.chat,)).fetchone()
+            if line := context.summary(context.explain(self.store, row and row[0])):
+                typer.echo(f"{line}. See: ask why", err=True)
         return "".join(out)
 
     async def search_docs(self, folder: Path, question: str, reorder: bool = True) -> list[tuple[str, int, str]]:

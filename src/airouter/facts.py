@@ -242,4 +242,6 @@ async def add(s: Session, req: Request) -> tuple[Request, list[Page]]:
         out.append(f"[{name}]\n{when}{plain(body)}" + (f"\n{plain(more)}" if p is first and more else ""))
         used.append(Page(name, f"https://{host}/wiki/{quote(p.title.replace(' ', '_'), safe='/:(),')}"))
     context = "\n\n".join([*([req.context] if req.context else []), *out])
-    return req.model_copy(update={"context": context, "cite": True}), used
+    return req.model_copy(
+        update={"context": context, "cite": True, "used": [*req.used, *(f"page:{p.url}" for p in used)]}
+    ), used

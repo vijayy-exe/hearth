@@ -34,6 +34,9 @@ rerank = false                    # true lets the chat model reorder results, a 
 [history]
 save = true                       # keep questions and answers for ask why, thumbs and flags
 
+[memory]                          # notes from earlier chats. Change it with: ask memory on or off
+enabled = true                    # private questions use them, from private chats, for models on this Mac only
+
 [retention]                       # days, 0 keeps for ever, the audit log is never pruned
 answers_days = 90
 cache_days = 30

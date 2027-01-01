@@ -150,16 +150,16 @@ def refusal(req: Request, d: Decision) -> ProviderError:
     return ProviderError(f"no allowed model for this request. {reasons}", retryable=False)
 
 
-def lean(
-    m: ModelEntry, req: Request, tier: Tier, store: Store, found: context.Found | None
-) -> tuple[Request, dict]:
+def lean(m: ModelEntry, req: Request, tier: Tier, store: Store, found: context.Found | None) -> tuple[Request, dict]:
     """What this model reads: fewer earlier turns, and a card from earlier conversations if there is one."""
     left = 1_000_000
     if m.max_context:
         left = (m.max_context - ANSWER_TOKENS - estimate_tokens(req)) * 3
     ask, receipt = context.fit(store, found or context.Found(), req, tier, m, misled(m, store) is None, left)
-    if m.paid and ask.card and (
-        input_bytes(ask) > PAID_BYTES or worst_cost(m, ask) > max(0.0, m.spend_limit - store.spent())
+    if (
+        m.paid
+        and ask.card
+        and (input_bytes(ask) > PAID_BYTES or worst_cost(m, ask) > max(0.0, m.spend_limit - store.spent()))
     ):
         return context.fit(store, context.Found(), req, tier, m, False)
     return ask, receipt

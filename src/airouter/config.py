@@ -109,6 +109,10 @@ def check_policy(pol: dict) -> dict:
     at = pol.setdefault("assistant", {}).get("brief_at", "")
     if not isinstance(at, str) or not re.fullmatch(r"((?:[01]\d|2[0-3]):[0-5]\d)?", at):
         raise ValueError("policy.toml: assistant.brief_at must look like 08:00, or be empty")
+    memory = pol.get("memory", {})
+    yes_or_no = isinstance(memory, dict) and isinstance(memory.get("enabled", True), bool)
+    if not yes_or_no:
+        raise ValueError("policy.toml: memory.enabled must be true or false")
     web = pol.get("web", {})
     real = isinstance(web, dict) and isinstance(web.get("enabled", False), bool)
     if not real:

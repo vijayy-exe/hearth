@@ -150,6 +150,9 @@ if (chat) {
     internal: "Internal: this Mac, or a cloud model with a checked no train policy.",
     public: "Public: may go to a free cloud model, and its vendor may keep what you send.",
   };
+  // Private questions use earlier chats as in Settings. For any other tier a person has to say so each time.
+  const memory = $("#memory");
+  const showMemory = () => { memory.checked = tier.value === "private" && memory.dataset.on === "true"; };
   const showTier = () => {
     const pick = $("#model").selectedOptions[0]?.dataset || {};
     let note = NOTES[tier.value] + (chat.locked ? " Fixed for this conversation." : "");
@@ -162,7 +165,7 @@ if (chat) {
     $("#tier-note").textContent = note;
     tier.disabled = chat.locked;
   };
-  showTier();
+  showTier(); showMemory();
   // Loading a model on this Mac takes seconds, so it starts with the first letter. Only the tier and model are sent.
   let warmed = "", warmedAt = 0;
   const warm = () => {
@@ -172,14 +175,15 @@ if (chat) {
     post("/chat/warm", what).catch(() => {});
   };
   prompt.addEventListener("input", warm);
-  tier.onchange = $("#model").onchange = () => { showTier(); warm(); };
+  $("#model").onchange = () => { showTier(); warm(); };
+  tier.onchange = () => { showTier(); showMemory(); warm(); };
   form.elements.folder.addEventListener("change", (e) => {
-    if (e.target.value === "@web" && !chat.locked) tier.value = "public";
+    if (e.target.value === "@web" && !chat.locked) { tier.value = "public"; showMemory(); }
     showTier(); warm();
   });
   $("#project")?.addEventListener("change", (e) => {
     const t = e.target.selectedOptions[0].dataset.tier;
-    if (t && !chat.locked) { tier.value = t; showTier(); }
+    if (t && !chat.locked) { tier.value = t; showTier(); showMemory(); }
   });
   log.scrollTop = log.scrollHeight;
   if (sessionStorage.getItem("from")) { form.elements.folder.value = sessionStorage.getItem("from"); sessionStorage.removeItem("from"); }
@@ -278,6 +282,7 @@ if (chat) {
             $(".by", t).textContent = data.model.split("/").slice(1).join("/");
             article.append(t);
           }
+          if (data.memory) { const d = el("div"); d.innerHTML = data.memory; article.append(...d.childNodes); } // escaped by the server
         }
         if (low) log.scrollTop = log.scrollHeight;
       }
@@ -303,12 +308,17 @@ if (chat) {
     log.append(you, reply);
     log.scrollTop = log.scrollHeight;
     prompt.value = ""; chat.files = []; showFiles();
-    const body = { chat: chat.id, prompt: text, tier: tier.value, model: f.get("model") || null, think: f.has("think"), long: f.has("long"),
+    const body = { chat: chat.id, prompt: text, tier: tier.value, model: f.get("model") || null, think: f.has("think"), long: f.has("long"), memory: memory.disabled ? false : memory.checked,
       files, folder: f.get("folder") || "", project: f.get("project") || "" };
     if (await answer(body, reply)) {
       if (!chat.locked) { chat.locked = true; showTier(); history.replaceState(null, "", location.pathname + "?c=" + chat.id); }
     } else { prompt.value = prompt.value || text; if (files.length) { chat.files = files; showFiles(); } }
     prompt.focus();
+  };
+  if ($("#forget")) $("#forget").onclick = async () => {
+    if (!window.confirm("Delete this whole conversation from this Mac? This cannot be undone. Backups keep a copy for about a week.")) return;
+    const r = await post(`/chat/${chat.id}/delete`);
+    if (r.ok) location.href = quick ? "/quick" : "/"; else flash("That did not work.");
   };
   const quick = document.body.classList.contains("quick"); // the window of the shortcut, where Return sends
   prompt.onkeydown = (e) => {
@@ -323,7 +333,14 @@ if (chat) {
     if (!b) return;
     const what = b.dataset.do, drawer = $("#drawer");
     if (what === "close") { drawer.hidden = true; return; }
-    const tools = b.closest(".tools"), id = tools.dataset.id, article = b.closest(".reply");
+    const article = b.closest(".reply"), tools = $(".tools", article), id = tools.dataset.id, note = b.closest("li[data-ref]");
+    if (["pin", "unpin", "replaced"].includes(what)) {
+      const r = await post("/memory/" + what, new URLSearchParams({ ref: note?.dataset.ref || "answer:" + id, new: b.dataset.new || "" }));
+      flash(r.ok ? await r.text() : (await r.json().catch(() => ({}))).detail || "That did not work.");
+      if (r.ok && what === "replaced") b.remove();
+      else if (r.ok) { b.dataset.do = what === "pin" ? "unpin" : "pin"; b.textContent = what === "pin" ? "Unpin" : "Pin"; }
+      return;
+    }
     if (what === "why") {
       const r = await fetch("/why/" + id);
       if (!r.ok) return flash(await r.text());
@@ -371,11 +388,12 @@ if (chat) {
       chat.stop = null;
       $("#send").hidden = false; $("#stop").hidden = true;
       box.scrollIntoView({ block: "nearest" });
-    } else if (what === "redo" || what === "compare") {
+    } else if (what === "redo" || what === "compare" || what === "leave-out") {
       if (chat.stop) return;
       let you = article.previousElementSibling;
       if (article.parentElement.classList.contains("pair")) you = article.parentElement.previousElementSibling;
-      const body = { chat: chat.id, prompt: $("p", you).textContent, tier: tier.value, model: $("#model").value || null, redo: Number(id), compare: what === "compare" };
+      const body = { chat: chat.id, prompt: $("p", you).textContent, tier: tier.value, model: $("#model").value || null, redo: Number(id), compare: what === "compare",
+        without: what === "leave-out" ? [note.dataset.ref] : [] };
       if (what === "compare") {
         if (!body.model) return flash("Choose the other model in the Model menu first.");
         const pair = el("div", "pair"), other = el("article", "reply");

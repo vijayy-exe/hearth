@@ -23,7 +23,21 @@ from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import checks, cli_facts, facts, feedback, jobs, projects, reader, recall, second, secrets, talk
+from .. import (
+    checks,
+    cli_facts,
+    cli_memory,
+    context,
+    facts,
+    feedback,
+    jobs,
+    projects,
+    reader,
+    recall,
+    second,
+    secrets,
+    talk,
+)
 from ..assistant import desk, reminders, sample, think, write
 from ..cli_assistant import WHAT, switch
 from ..cli_paid import before
@@ -41,7 +55,7 @@ from ..fileguard import BLOCKED, MAX_BYTES, _is_blocked
 from ..providers.base import ProviderError
 from ..rag import Index, as_context, place
 from ..session import Session, visible
-from ..store import crypto
+from ..store import crypto, graph
 from ..store.upkeep import DEFAULTS
 from ..tools import inbox
 from ..types import Decision, Tier
@@ -91,6 +105,8 @@ class Send(BaseModel, extra="forbid"):
     files: list[File] = Field(default_factory=list, max_length=10)
     folder: str = ""
     project: str = ""
+    memory: bool | None = None  # look in earlier chats. None means: as in the settings
+    without: list[str] = Field(default_factory=list, max_length=20)  # earlier things to leave out this time
     redo: int | None = None  # answer to ask again
     compare: bool = False  # keep the first answer and leave the new one out of the conversation
 
@@ -138,6 +154,9 @@ def templates() -> Environment:
     return env
 
 
+ENV = templates()
+
+
 async def form(request: Request) -> dict[str, str]:
     return {k: v[-1] for k, v in parse_qs((await request.body()).decode(), keep_blank_values=True).items()}
 
@@ -150,6 +169,7 @@ def build(s: Session, body: Send) -> tuple[Question, list[str]]:
     """Turn a form into a question, with the same rules as the terminal. Also returns the sources used."""
     if body.redo is not None:
         old = talk.again(s.store, body.redo, body.model, body.prompt)
+        old = old.model_copy(update={"without": [*old.without, *body.without]})
         if body.compare:
             return old.model_copy(update={"chat": ""}), []
         newest = s.store.db.execute("SELECT max(id) FROM answers WHERE chat=? AND replaced=0", (old.chat,)).fetchone()[
@@ -161,18 +181,18 @@ def build(s: Session, body: Send) -> tuple[Question, list[str]]:
     tier, history, untrusted = talk.carry_on(s.store, body.chat, body.prompt)
     if tier and tier != body.tier:
         raise Refuse(f"this conversation is {tier.value}, start a new one to change that")
-    context, sources = [], []
+    texts, sources = [], []
     for f in body.files:
         if rule := _is_blocked(Path(f.name), [*BLOCKED, *s.files.get("blocked", [])]):
             raise Refuse(f"{f.name} matches blocked path {rule}")
         if "\0" in f.text:
             raise Refuse(f"{f.name} is not a text file")
-        context.append(f"# {f.name}\n{f.text}")
+        texts.append(f"# {f.name}\n{f.text}")
         sources.append(f.name)
     p = projects.load(s.store, body.project) if body.project else None
     q = Question(
         prompt=body.prompt,
-        context="\n\n".join(context),
+        context="\n\n".join(texts),
         history=history,
         notes=p.notes_for(body.tier) if p else "",
         prefer=p.prefer if p else [],
@@ -182,6 +202,9 @@ def build(s: Session, body: Send) -> tuple[Question, list[str]]:
         long=body.long,
         untrusted=untrusted,
         chat=body.chat,
+        project=p.name if p else "",
+        used=[f"file:{name}" for name in sources],
+        memory=body.memory,
     )
     return q, sources
 
@@ -221,8 +244,10 @@ async def stream(body: Send, hub: Daemon):
                     "nothing found in "
                     + ({DESK: "your mail and calendar", ALL: "what Hearth holds"}.get(body.folder, "that folder"))
                 )
+            files = dict.fromkeys(f"file:{path}" for path, line, _ in hits if line)  # mail stays without a name here
             q = q.model_copy(
                 update={
+                    "used": [*q.used, *files],
                     "context": "\n\n".join(c for c in (q.context, as_context(hits)) if c),
                     "cite": True,
                 }
@@ -238,12 +263,15 @@ async def stream(body: Send, hub: Daemon):
             text += chunk
             yield sse("chunk", chunk)
         row = s.store.db.execute(
-            "SELECT id,model FROM answers WHERE id>? AND chat=? AND source!='job' ORDER BY id DESC LIMIT 1",
+            "SELECT id,model,receipt FROM answers WHERE id>? AND chat=? AND source!='job' ORDER BY id DESC LIMIT 1",
             (before, q.chat),
         ).fetchone()
         if row and body.redo is not None and not body.compare:
             talk.replace_last(s.store, q.chat)
-        yield sse("done", {"id": row and row[0], "model": row and row[1], "html": render.answer_html(text)})
+        got = ENV.get_template("_memory.html").render(x=context.explain(s.store, row and row[2]))
+        yield sse(
+            "done", {"id": row and row[0], "model": row and row[1], "html": render.answer_html(text), "memory": got}
+        )
     except (ProviderError, Refuse, talk.TalkError, projects.ProjectError) as e:
         yield sse("error", str(e))
     except typer.Exit:
@@ -297,7 +325,7 @@ def live(s: Session) -> dict:
 def make_app(hub: Daemon, auth: Auth) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-    env = templates()
+    env = ENV
     version = hub.code
 
     def page(name: str, s: Session, status: int = 200, /, **ctx: Any) -> HTMLResponse:
@@ -486,9 +514,9 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
 
     async def chat(c: str, quick: bool):
         with opened() as s:
-            turns = []
+            turns, pins = [], graph.pinned(s.store.db)
             if c:
-                q = "SELECT id,ts,model,tier,request,answer,rating FROM answers WHERE chat=? AND replaced=0 ORDER BY id"
+                q = "SELECT id,ts,model,tier,request,answer,rating,receipt FROM answers WHERE chat=? AND replaced=0 ORDER BY id"
                 turns = [
                     {
                         "id": i,
@@ -498,8 +526,10 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                         "q": Question.model_validate_json(r),
                         "answer": a,
                         "rating": n,
+                        "memory": context.explain(s.store, got),
+                        "pinned": f"answer:{i}" in pins,
                     }
-                    for i, ts, m, t, r, a, n in s.store.db.execute(q, (c,))
+                    for i, ts, m, t, r, a, n, got in s.store.db.execute(q, (c,))
                 ]
                 if not turns:
                     raise HTTPException(404, "no such conversation")
@@ -523,6 +553,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 models=[m for m in s.allow if m.enabled],
                 spent=s.store.spent(),
                 saving=s.save,
+                memory=cli_memory.enabled(s),
                 quick=quick,
             )
 
@@ -586,6 +617,26 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
                 return page("answer", s, a=talk.get(s.store, aid))
             except talk.TalkError as e:
                 raise HTTPException(404, str(e)) from e
+
+    @app.post("/memory/{action}")
+    async def memory(action: str, request: Request):
+        """What a person decides about an earlier answer or note."""
+        f = await form(request)
+        with opened() as s:
+            try:
+                note = cli_memory.decide(s, action, f.get("ref", ""), f.get("new", ""))
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from e
+        return PlainTextResponse(note)
+
+    @app.post("/chat/{cid}/delete")
+    async def forget(cid: str):
+        with opened() as s:
+            try:
+                talk.forget(s.store, cid)
+            except talk.TalkError as e:
+                raise HTTPException(404, str(e)) from e
+        return Response(status_code=204)
 
     @app.post("/check/{aid}")
     async def check(aid: int, request: Request):
@@ -824,6 +875,7 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
             return page(
                 "settings",
                 s,
+                memory=cli_memory.enabled(s),
                 p=s.policy,
                 keep={**DEFAULTS, **s.policy.get("retention", {})},
                 keys=sorted((k, bool(secrets.get_secret(k))) for k in keys),  # never the value
@@ -863,6 +915,17 @@ def make_app(hub: Daemon, auth: Auth) -> FastAPI:
         with opened() as s:
             s.store.audit("settings changed in the dashboard")
         return back("/settings", "Saved.")
+
+    @app.post("/settings/memory/{action}")
+    async def memory_switch(action: str):
+        if action not in ("on", "off"):
+            raise HTTPException(404)
+        with opened() as s:
+            try:
+                cli_memory.switch(s, action == "on")
+            except (ValueError, OSError) as e:
+                return back("/settings", str(e))
+        return back("/settings", f"Notes from earlier chats are {action}.")
 
     @app.post("/settings/web/{action}")
     async def web_facts(action: str):

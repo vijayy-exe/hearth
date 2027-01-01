@@ -70,6 +70,9 @@ def ask(
     project: str = typer.Option(None, "--project", help="Use a project's tier, folders, models and notes"),
     check_it: bool = typer.Option(False, "--check", help="Then let a second model check the answer"),
     web: bool = typer.Option(False, "--web", help="Look up facts on Wikipedia first, with --public. See: ask web"),
+    memory: bool = typer.Option(
+        None, "--memory/--no-memory", help="Use fitting notes from earlier chats, or not. See: ask memory"
+    ),
     bg: bool = typer.Option(False, "--bg", help="Queue it and return at once"),
     no_cache: bool = typer.Option(False, "--no-cache"),
     why: bool = typer.Option(False, "--why", help="Show the routing decision, call nothing"),
@@ -101,6 +104,9 @@ def ask(
         think=think,
         long=long,
         chat=uuid.uuid4().hex,
+        project=p.name if p else "",
+        used=[f"file:{f.name}" for f in file],
+        memory=memory,
     )
     if why and s.exact(req):
         typer.echo("no model needed, Hearth works this out itself")
@@ -485,6 +491,7 @@ from . import (  # noqa: F401  registers the remaining commands
     cli_assistant,
     cli_data,
     cli_facts,
+    cli_memory,
     cli_menu,
     cli_paid,
     cli_quality,
