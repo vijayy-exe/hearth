@@ -12,7 +12,7 @@ from pathlib import Path
 
 import typer
 
-from . import instant, reader
+from . import context, instant, reader
 from .config import data_dir, db_path, find_config_dir, load_allowlist, load_policy, load_providers, mark_reviewed
 from .fileguard import read_text
 from .longread import take_notes
@@ -114,7 +114,12 @@ class Session:
         return f"# {path.name}\n{reader.whole(text)}"
 
     def stream(
-        self, req: Request, use_cache: bool = True, source: str = "", enforce_floor: bool = True
+        self,
+        req: Request,
+        use_cache: bool = True,
+        source: str = "",
+        enforce_floor: bool = True,
+        found: context.Found | None = None,
     ) -> AsyncIterator[str]:
         return run(
             req,
@@ -128,6 +133,7 @@ class Session:
             self.cloud_first,
             source if self.save else "",
             enforce_floor,
+            found,
         )
 
     def warm(self, tier: Tier, model: str = "") -> None:
@@ -141,6 +147,14 @@ class Session:
         entry = next((m for m in self.allow if m.id == first and m.local), None)
         if entry:
             threading.Thread(target=self.ollama.load, args=(entry,), daemon=True).start()
+
+    def remember(self, req: Request) -> context.Found | None:
+        """What earlier conversations have on this question. Only names, the text is read later for each model."""
+        on = bool(self.policy.get("memory", {}).get("enabled", True))
+        tier = req.tier or self.default
+        if not self.save or not context.wanted(req.model_copy(update={"tier": tier}), on):
+            return None
+        return context.gather(self.store, req, tier)
 
     def exact(self, req: Request) -> str | None:
         """What code alone can answer, unless a person asked for a model."""
@@ -173,7 +187,8 @@ class Session:
         if req.long:
             req = await take_notes(req, self.collect, say)
             say("answering from the notes")
-        async for chunk in self.stream(req, use_cache, source):
+        found = self.remember(req)
+        async for chunk in self.stream(req, use_cache, source, found=found):
             yield chunk
 
     async def routed(

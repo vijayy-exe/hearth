@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from ..types import Decision, Request
-from . import crypto, words
+from . import crypto, graph, words
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY, ts REAL, model TEXT, tier TEXT, task TEXT,
@@ -55,6 +55,7 @@ ADDED = [
     ("jobs", "finished", "REAL"),
     ("answers", "chat", "TEXT DEFAULT ''"),
     ("answers", "replaced", "INT DEFAULT 0"),
+    ("answers", "receipt", "TEXT DEFAULT '{}'"),
 ]
 
 
@@ -94,6 +95,7 @@ class Store:
                 except crypto.LOCKED as e:
                     if "duplicate" not in str(e):  # another process added it first
                         raise
+        self.db.executescript(graph.SCHEMA)
         words.setup(self.db, FOUND)
 
     def log(self, **f) -> None:
@@ -107,22 +109,17 @@ class Store:
         r = self.db.execute(f"SELECT avg(latency_ms) FROM ({q})", (model, n)).fetchone()
         return r[0] / 1000 if r[0] is not None else None
 
-    def save_answer(self, source: str, model: str, req: Request, d: Decision, answer: str) -> None:
-        self.db.execute(
-            "INSERT INTO answers(ts,source,model,tier,task,request,answer,decision,chat) VALUES(?,?,?,?,?,?,?,?,?)",
-            (
-                time.time(),
-                source,
-                model,
-                d.tier.value,
-                d.task,
-                req.model_dump_json(),
-                answer,
-                d.model_dump_json(),
-                req.chat,
-            ),
-        )
+    def save_answer(
+        self, source: str, model: str, req: Request, d: Decision, answer: str, receipt: dict | None = None
+    ) -> int:
+        """Keep an answer together with its links. The receipt names what was recalled for it, never its words."""
+        now, got = time.time(), receipt or {}
+        cols = "ts,source,model,tier,task,request,answer,decision,chat,receipt"
+        row = (now, source, model, d.tier.value, d.task, req.model_dump_json(), answer, d.model_dump_json(), req.chat)
+        cur = self.db.execute(f"INSERT INTO answers({cols}) VALUES(?,?,?,?,?,?,?,?,?,?)", (*row, json.dumps(got)))
+        graph.add_answer(self.db, aid := int(cur.lastrowid or 0), req.used, got, now)
         self.db.commit()
+        return aid
 
     def thumbs(self, model: str, task: str) -> tuple[int, int]:
         q = "SELECT coalesce(sum(rating>0),0), coalesce(sum(rating<0),0) FROM answers WHERE model=? AND task=? AND rating!=0"

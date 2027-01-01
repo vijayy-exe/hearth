@@ -9,10 +9,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from .store.db import Store
-from .types import Tier
-
-EXPOSURE = {Tier.private: 0, Tier.internal: 1, Tier.public: 2}
-
+from .types import EXPOSURE, Tier
 
 class ProjectError(Exception):
     pass

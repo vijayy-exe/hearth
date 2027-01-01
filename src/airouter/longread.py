@@ -49,5 +49,5 @@ async def take_notes(
         text = "\n\n".join(notes) or "No part of the text helps with the question."
         if len(text) <= NOTES:
             break
-    prompt = f"{req.prompt}\n\nThe text was too long to read at once. These are notes from its {first} parts."
-    return req.model_copy(update={"prompt": prompt, "context": text, "long": False})
+    text = f"(The text was too long to read at once. These are notes from its {first} parts.)\n\n{text}"
+    return req.model_copy(update={"context": text, "long": False})

@@ -76,6 +76,8 @@ def messages(req: Request) -> list[dict[str, str]]:
     if req.notes:
         system += f"\n\nBackground the user saved for you:\n{req.notes}"
     ask = check_text(req) if req.check else user_text(req.prompt + (CITE if req.cite else ""), req.context)
+    if req.card:  # last, so that what a local model has read already stays read
+        ask = f"{req.card}\n\nQuestion: {ask}"
     return [{"role": "system", "content": system}, *req.history, {"role": "user", "content": ask}]
 
 

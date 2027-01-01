@@ -21,20 +21,25 @@ class Source:
 
 
 def setup(db: Any, sources: tuple[Source, ...]) -> None:
-    """Make the index, and fill it once from what is already there."""
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='recall'").fetchone():
+    """Make the index, and fill it once from what is already there. A kind that is new joins an older index."""
+
+    def missing() -> list[Source]:
+        have = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
+        return [s for s in sources if f"recall_{s.table}_new" not in have]
+
+    if not missing():
         return
     db.commit()
     db.execute("BEGIN IMMEDIATE")
     try:
-        if db.execute("SELECT 1 FROM sqlite_master WHERE name='recall'").fetchone():
-            return  # another process was faster
-        db.execute(
-            "CREATE VIRTUAL TABLE recall USING fts5(title, body, content='', tokenize='porter unicode61 remove_diacritics 2')"
-        )
-        with contextlib.suppress(*crypto.ERRORS):  # SQLite before 3.42 does not have it
-            db.execute("INSERT INTO recall(recall,rank) VALUES('secure-delete',1)")
-        for s in sources:
+        new = missing()  # another process may have been faster
+        if new and not db.execute("SELECT 1 FROM sqlite_master WHERE name='recall'").fetchone():
+            db.execute(
+                "CREATE VIRTUAL TABLE recall USING fts5(title, body, content='', tokenize='porter unicode61 remove_diacritics 2')"
+            )
+            with contextlib.suppress(*crypto.ERRORS):  # SQLite before 3.42 does not have it
+                db.execute("INSERT INTO recall(recall,rank) VALUES('secure-delete',1)")
+        for s in new:
 
             def add(r: str, s: Source = s) -> str:
                 return f"{r}.rowid*{ROOM}+{s.code}, {s.title.format(r=r)}, {s.body.format(r=r)}"

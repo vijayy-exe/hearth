@@ -13,6 +13,9 @@ class Tier(str, Enum):
     public = "public"
 
 
+EXPOSURE = {Tier.private: 0, Tier.internal: 1, Tier.public: 2}  # how far a text may travel
+
+
 class Request(BaseModel):
     prompt: str
     context: str = ""
@@ -28,13 +31,18 @@ class Request(BaseModel):
     cite: bool = False  # answer only from the context, and name the passages
     check: str = ""  # an answer from another model. Judge it instead of answering
     untrusted: bool = False  # set when earlier turns carried file or pipe text
+    project: str = ""
+    used: list[str] = Field(default_factory=list)  # names of the files and pages behind the context, like file:lease.pdf
+    memory: bool | None = None  # look in earlier chats. None means: as in the settings, and only if private
+    without: list[str] = Field(default_factory=list)  # earlier things that a person took out, like answer:12
+    card: str = Field("", exclude=True)  # text from earlier chats. Made for one model, and never saved or passed on
 
     @property
     def has_untrusted(self) -> bool:
         return self.untrusted or bool(self.context or self.check)
 
     def chars(self) -> int:
-        said = len(self.prompt) + len(self.context) + len(self.notes) + len(self.check)
+        said = len(self.prompt) + len(self.context) + len(self.notes) + len(self.check) + len(self.card)
         return said + sum(len(h["content"]) for h in self.history)
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from .longread import split
 from .providers.base import DOCUMENT, user_text
 from .store.db import Store
-from .types import Request, Tier
+from .types import EXPOSURE, Request, Tier
 
 HISTORY_CHARS = 12_000
 LOCAL_CHARS = 4_000  # of earlier turns for a model on this Mac, which reads all of them again for each question
@@ -64,12 +64,14 @@ def carry_on(store: Store, chat: str, prompt: str = "") -> tuple[Tier | None, li
     rows = store.db.execute(q, (chat,)).fetchall()
     if not rows:
         return None, [], False
-    turns, untrusted = [], False
-    for _, asked, context, long, marked, answer in rows:
+    turns, untrusted, now = [], False, Tier(rows[-1][0])
+    for tier, asked, context, long, marked, answer in rows:
+        if EXPOSURE[now] > EXPOSURE[Tier(tier)]:
+            continue  # it was asked under a stricter tier than this conversation has now
         untrusted = untrusted or bool(marked or long or context)
         kept = "(a long text, read in pieces)" if long else context or ""
         turns += [{"role": "user", "content": user_text(asked, kept)}, {"role": "assistant", "content": answer}]
-    return Tier(rows[-1][0]), window(turns, prompt, HISTORY_CHARS), untrusted
+    return now, window(turns, prompt, HISTORY_CHARS), untrusted
 
 
 def _words(text: str) -> set[str]:
@@ -132,6 +134,9 @@ def window(history: list[dict[str, str]], prompt: str, room: int) -> list[dict[s
     said = [_words(" ".join(h["content"] for h in t)) for t in turns]
     common = {w for w in asked if sum(w in s for s in said) > max(2, len(turns) // 2)}  # says little about any one turn
     left = room - sum(size[i] for i in keep)
+    if size[0] <= min(left, room // 4) and DOCUMENT not in turns[0][0]["content"]:  # it says what this is all about
+        left -= 0 if 0 in keep else size[0]
+        keep.add(0)
     for i in sorted(set(range(last)) - keep, key=lambda i: (-len((asked - common) & said[i]), -i)):
         if size[i] <= left and DOCUMENT not in turns[i][0]["content"]:
             keep.add(i)

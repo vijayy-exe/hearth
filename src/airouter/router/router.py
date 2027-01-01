@@ -4,6 +4,7 @@ import json
 import time
 from collections.abc import AsyncIterator, Mapping
 
+from .. import context
 from ..classify.rules import classify_task, only_summarizes
 from ..policy import keyscan
 from ..policy.engine import PAID_BYTES, check, cost, find_model, input_bytes, resolve_tier, worst_cost
@@ -50,6 +51,11 @@ def floor(m: ModelEntry, req: Request, store: Store) -> str | None:
     """Models that hidden instructions can mislead only get to summarize untrusted text."""
     if not req.has_untrusted or only_summarizes(req):
         return None
+    return misled(m, store)
+
+
+def misled(m: ModelEntry, store: Store) -> str | None:
+    """Why a model may not answer from text that can hold orders."""
     passed, total = store.injection_rate(m.id)
     if m.paid and not m.handles_untrusted and total < MIN_INJECTION_CASES:
         return f"not tested with misleading file text yet, run: ask eval --suite injection --model {m.id}"
@@ -77,7 +83,7 @@ def paid_rule(m: ModelEntry, req: Request, store: Store) -> str | None:
 
 def secret_in(req: Request) -> str | None:
     return keyscan.found(
-        "\n".join([req.prompt, req.context, req.notes, req.check, *(h["content"] for h in req.history)])
+        "\n".join([req.prompt, req.context, req.notes, req.check, req.card, *(h["content"] for h in req.history)])
     )
 
 
@@ -144,6 +150,21 @@ def refusal(req: Request, d: Decision) -> ProviderError:
     return ProviderError(f"no allowed model for this request. {reasons}", retryable=False)
 
 
+def lean(
+    m: ModelEntry, req: Request, tier: Tier, store: Store, found: context.Found | None
+) -> tuple[Request, dict]:
+    """What this model reads: fewer earlier turns, and a card from earlier conversations if there is one."""
+    left = 1_000_000
+    if m.max_context:
+        left = (m.max_context - ANSWER_TOKENS - estimate_tokens(req)) * 3
+    ask, receipt = context.fit(store, found or context.Found(), req, tier, m, misled(m, store) is None, left)
+    if m.paid and ask.card and (
+        input_bytes(ask) > PAID_BYTES or worst_cost(m, ask) > max(0.0, m.spend_limit - store.spent())
+    ):
+        return context.fit(store, context.Found(), req, tier, m, False)
+    return ask, receipt
+
+
 async def run(
     req: Request,
     allow: list[ModelEntry],
@@ -156,8 +177,11 @@ async def run(
     cloud_first: bool = False,
     source: str = "",
     enforce_floor: bool = True,
+    found: context.Found | None = None,
 ) -> AsyncIterator[str]:
-    """Stream an answer. A non empty source keeps the answer in history under that label."""
+    """Stream an answer. A non empty source keeps the answer in history under that label.
+
+    What was found in earlier conversations is made into a card for each model that is tried, not once for all."""
     d = decide(req, allow, max_age, store, default_tier, cloud_first, enforce_floor)
     if not d.candidates:
         raise refusal(req, d)
@@ -165,6 +189,7 @@ async def run(
     tries = d.candidates[: min(max_fallbacks, 2) + 1]
     for attempt, mid in enumerate(tries):
         entry, started, sent, usage = by_id[mid], time.time(), False, Usage()
+        ask, receipt = lean(entry, req, d.tier, store, found)
         extra = json.dumps([req.history, req.think, req.notes, req.cite, *([req.check] if req.check else [])])
         key = store.cache_key(mid, d.tier.value, req.prompt, req.context, extra)
 
@@ -182,7 +207,7 @@ async def run(
                 error=error,
             )
 
-        if use_cache and (hit := store.cache_get(key)) is not None:
+        if use_cache and not ask.card and (hit := store.cache_get(key)) is not None:
             log(1, cached=1)
             if source:
                 store.save_answer(source, mid, req, d, hit)
@@ -190,14 +215,15 @@ async def run(
             return
         held = None
         if entry.paid:
-            held = store.reserve(mid, worst_cost(entry, req), entry.spend_limit)
+            held = store.reserve(mid, worst_cost(entry, ask), entry.spend_limit)
             if held is None:  # another process took it since the decision
                 raise ProviderError("the monthly limit for paid models is reached", retryable=False)
         out: list[str] = []
         if not entry.local:
-            store.audit(f"external_call {mid} {d.tier.value} {sha(req.prompt)}")
+            told = " with " + ",".join(x["ref"] for x in receipt["used"]) if receipt.get("used") else ""
+            store.audit(f"external_call {mid} {d.tier.value} {sha(req.prompt)}{told}")
         try:
-            async for chunk in providers[entry.provider].stream(entry, req):
+            async for chunk in providers[entry.provider].stream(entry, ask):
                 if isinstance(chunk, Usage):
                     usage = chunk
                     continue
@@ -231,9 +257,10 @@ async def run(
         elif held and usage.tokens_in and usage.tokens_out:
             store.settle(held, cost(entry, usage.tokens_in, usage.tokens_out))
         store.record_use(mid, usage.remaining)
-        if use_cache:
+        if use_cache and not ask.card:
             store.cache_put(key, "".join(out))
         log(1)
         if source:
-            store.save_answer(source, mid, req, d, "".join(out))
+            kept = req.model_copy(update={"untrusted": ask.untrusted})  # an answer made from file text stays marked
+            store.save_answer(source, mid, kept, d, "".join(out), receipt)
         return

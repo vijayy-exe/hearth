@@ -19,8 +19,10 @@ from typing import TYPE_CHECKING, Any, Protocol
 from .assistant import desk, when
 from .assistant.model import Event, Mail, Todo
 from .assistant.write import message_link
-from .rag import STOP, Index, place
+from .rag import Index, place
 from .store.words import ROOM, rows
+from .wording import pattern
+from .wording import words as words_of
 
 if TYPE_CHECKING:
     from .session import Session
@@ -38,10 +40,6 @@ SAID = {  # words that name a kind
     "file": "file files folder document documents",
 }
 NAMES = {w: kind for kind, words in SAID.items() for w in words.split()}
-SMALL_TOO = """about all am any been can could did does done find get give had has have he her him his if into me our said say
-she should show so some something anything tell than their them then there these they us we were will would your"""
-SMALL = STOP | set(SMALL_TOO.split())
-MOST_WORDS = 12
 SHOWN = 240  # characters of text beside a result
 READ = 6_000  # characters that a model gets, since a local one reads slowly
 
@@ -74,20 +72,9 @@ class Hit:
         return ((name + day) if name else self.title if self.kind == "file" else self.where + day).replace("]", " ")
 
 
-def _pattern(words: list[str]) -> re.Pattern[str]:
-    """Also finds other forms of a word: budgets for budget, printing for print."""
-
-    def stem(w: str) -> str:
-        cut = re.sub(r"(?:ings?|ed|es|s|e)$", "", w) if len(w) > 4 else w
-        return re.escape(cut if len(cut) > 2 else w)
-
-    each = "|".join(stem(w) + (r"\w{0,4}" if len(w) > 2 else "") for w in sorted(words, key=len, reverse=True))
-    return re.compile(rf"\b(?:{each})\b", re.IGNORECASE) if words else re.compile(r"(?!)")
-
-
 def mark(text: str, words: list[str]) -> list[tuple[str, bool]]:
     out, at = [], 0
-    for m in _pattern(words).finditer(text):
+    for m in pattern(words).finditer(text):
         out += [(text[at : m.start()], False), (m[0], True)]
         at = m.end()
     return [(t, hit) for t, hit in [*out, (text[at:], False)] if t]
@@ -97,7 +84,7 @@ def passage(text: str, words: list[str], size: int) -> str:
     """The part of a text with the most different words of the question."""
     if len(text) <= size:
         return text
-    found = [(m.start(), m[0].lower()[:4]) for m in _pattern(words).finditer(text)][:400]
+    found = [(m.start(), m[0].lower()[:4]) for m in pattern(words).finditer(text)][:400]
     best, start = 0, 0
     for i, (a, _) in enumerate(found):
         n = len({w for b, w in found[i : i + 40] if b < a + size * 0.8})
@@ -120,11 +107,6 @@ def _day(question: str, now: datetime) -> tuple[datetime | None, str]:
     return None, question
 
 
-def _words(question: str) -> list[str]:
-    every = list(dict.fromkeys(w for w in re.findall(r"\w+", question.lower()) if len(w) < 60))
-    return [w for w in every if w not in SMALL and (len(w) > 1 or w.isdigit())][:MOST_WORDS]
-
-
 def find(
     s: Session,
     question: str,
@@ -138,7 +120,7 @@ def find(
     now = now or datetime.now()
     want = set(kinds) or set(KINDS)
     day, rest = _day(question[:4000].replace("\0", " "), now)
-    words = _words(rest)
+    words = words_of(rest)
     if not words and not day:
         return []
     about = {NAMES[w] for w in words if w in NAMES}
