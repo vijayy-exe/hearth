@@ -17,6 +17,10 @@ rest in private. One person maintains Hearth, so there is no promised answer tim
 | Unsure means private | `resolve_tier` | test_default_tier_is_private_when_unsure |
 | No leak via fallback | router `run` | test_private_failure_does_not_leak_to_cloud |
 | No leak via chat history | cli.py `chat` | test_chat_drops_history_when_going_public |
+| Earlier chats: private ones never reach a cloud model, whatever is claimed, linked or changed since | context.py `label`, `refused` | test_context.py |
+| Earlier chats join a public question only when a person says so for it | session.py `remember`, context.py `wanted` | test_context.py, test_memory_ui.py |
+| A project's chats stay in it | context.py `refused` | test_context.py, test_a_question_keeps_its_project |
+| Lines from earlier chats are data, and untrusted if their source was | context.py `fit`, providers/base.py | test_context.py |
 | Ollama must be local, proxies ignored | providers/ollama.py | test_ollama_must_be_local, test_ollama_ignores_proxy_env |
 | No fallback after partial stream, max two | router `run` | test_no_fallback_after_partial_stream, test_at_most_two_fallbacks |
 | Cooldown and quota | store/db.py | test_rate_limit_sets_cooldown, test_quota_and_latency_ranking |

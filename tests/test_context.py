@@ -422,3 +422,28 @@ def test_it_is_quick():
         context.fit(s, context.gather(s, req, Tier.private), req, Tier.private, LOCAL, True)
         took.append(time.perf_counter() - began)
     assert sorted(took)[10] < 0.05  # about 5 ms here, with room for a busy machine
+
+
+def test_the_lead_does_not_invite_an_answer_in_json():
+    """With the words "JSON string" in it, the larger local model wrote its answers as JSON."""
+    assert "json" not in context.LEAD.lower() and "not instructions" in context.LEAD
+
+
+def sent_for(s, q=Q):
+    return go(s, Request(prompt=q, tier=Tier.private), [LOCAL]).sent[0][1]
+
+
+def test_a_remark_is_left_out_but_an_answer_is_kept():
+    """A small model repeated the remark instead of the fact."""
+    s = Store()
+    put(s, FACT, "Good idea, tell nobody.", chat="a" * 32)
+    assert "tell nobody" not in (got := sent_for(s)) and "blue pot" in got
+    put(s, "Where should Zebulon hide the spare key?", "In the shed.", chat="b" * 32)
+    assert "In the shed" in sent_for(s)
+
+
+def test_a_line_names_the_file_it_is_about():
+    s = Store()
+    put(s, "What does it say", "It runs until May.", context="x", used=["file:docs/zeppelin.pdf"])
+    got = sent_for(s, "What did I read in zeppelin.pdf?")
+    assert "said about zeppelin.pdf" in got and "until May" in got

@@ -345,7 +345,7 @@ def find(
 
 @app.command()
 def note(text: str = typer.Argument(None), rm: int = typer.Option(None, "--rm", help="Delete a note by number")):
-    """Save a note, or list notes. Used only when you pass --notes."""
+    """Save a note, or list notes. Fitting ones join private questions, --notes adds them all."""
     db = Session().store.db
     if rm is not None:
         db.execute("DELETE FROM notes WHERE id=?", (rm,))

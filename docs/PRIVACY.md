@@ -2,6 +2,8 @@
 
 ## What leaves this Mac
 - Private questions: nothing.
+- Notes from earlier chats, in a private question: nothing. In a public question they are used only if you choose it for
+  that question, and only from chats that were public. They then go to the model that answers.
 - Public questions: the question, attached text and conversation go to the cloud model that answers. The vendor may
   keep or use them. Cloud models are off until you turn one on.
 - Cloudflare, if you turn it on: the same. It says it does not train on this text or keep it once it is not needed, with
@@ -30,6 +32,7 @@
 | Copy of recent mail, events and Apple reminders | `~/.local/share/hearth/desk.db`, no backup | 14 days of mail, until `ask assistant off` |
 | Notes, projects, search index | same file | until you delete them |
 | Word index of chats, notes and reminders | same file | leaves with the text it is from |
+| Links between chats, such as which answer used which, and pins | same file | leave with the answer |
 | Word index of mail and calendar | `desk.db`, never backed up | leaves with the mail |
 | Backups | `~/.local/share/hearth/backups` | the last seven days that had one |
 | Service log, without questions | `~/.local/share/hearth/logs` | about 4 MB |
@@ -40,6 +43,9 @@ Only your user account can read these files. `ask encrypt` also encrypts the dat
 
 ## See it, take it, delete it
 A chat question about your mail is saved like any other question, with the passages it used, so those are in backups.
+
+An answer you pin is kept until you unpin or delete it. `ask forget NUMBER`, or Delete this chat on the page, deletes one
+conversation with its cache, jobs and links.
 
 `ask export FILE` writes everything readable. `ask wipe` deletes the database. `ask uninstall` also offers to delete
 backups, logs and keys. Deleted data can remain in Time Machine.

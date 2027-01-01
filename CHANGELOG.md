@@ -2,6 +2,32 @@
 
 Versions follow semantic versioning. Dates are the day the work was finished.
 
+## 1.14.0, 2027-01-01
+
+Added
+- Earlier chats in new ones. A new chat, or another model, gets a few dated lines from your saved chats and notes that fit the
+  question, instead of the whole history. They are chosen on this Mac with words and links, without a model
+- Under each answer: what was used, when it is from, and how many notes were held back. Answer again without one, pin one, or
+  say that a newer one replaced it. `ask why` shows the same
+- `ask memory`, with `on`, `off`, `pin`, `unpin`, `replaced`, `restore`, `rebuild` and `measure`. For one question: `--memory` and `--no-memory`
+- Delete one whole conversation: a button in Chat, or `ask forget NUMBER`
+
+Changed
+- On by default for private questions, for models on this Mac only. A public question uses earlier chats only if you choose it
+  for that question, and then only public ones. A project keeps to itself
+- A saved note joins private questions that it fits. Before, notes were used only with `--notes`
+
+Fixed
+- A long chat on the page lost its first messages, since only the newest turns were read again. Now all turns are, and what
+  fits the question is picked from them
+- A file too long for a local model was left out without a word. Now its beginning and the fitting parts are kept, and the
+  text says that it was shortened
+
+Known limits
+- It looks for words, not meaning. A question in other words than the earlier chat can miss it
+- A general question can get a note it does not need, 3 of 20 in the test. See `docs/DECISIONS.md`
+- A small model can misread a note that it was given
+
 ## 1.13.0, 2026-12-30
 
 Added

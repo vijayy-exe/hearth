@@ -199,7 +199,8 @@ Hearth's own part was 13 to 38 ms to start, 23 ms for the Keychain and 0.1 ms to
   12,897. It answered correctly after 19 s. With the longer text it was not finished after 46 s. One run, on an 8 GB Mac short of memory.
 - **New words to ask for sources.** With "cite the [file:line]" the model said that a mail did not hold the answer, though it did.
   The new wording was right on that mail and on a file. Two questions, one run each.
-- **Recall is never used by itself.** A plain question does not search your things unless you choose a source.
+- **Recall is never used by itself.** A plain question does not search your things unless you choose a source. Changed in 1.14
+  for earlier chats and notes only. Mail, calendar and files still need a choice.
 
 # Version 1.10 decisions, 2026-12-30
 - **macOS reads PDFs and pictures.** PDFKit and Vision are on every supported Mac, so there is no new package and no download. A

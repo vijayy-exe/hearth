@@ -34,6 +34,14 @@ Run `ask doctor` first. It names each problem and the command that fixes it. Thi
 - **Grok is refused over the limit.** It needs at least $3.00 of your limit free for each question. Use `grok-lite`, or
   raise the limit with `ask paid limit`.
 
+## Notes from earlier chats
+- **An answer uses something old or wrong.** Open "Used ... earlier notes" under it. "Answer without it" asks again at once. If
+  something newer took its place, press "It changed", or run `ask memory replaced OLD NEW` with the numbers from `ask history`.
+- **It did not remember.** It looks for words, so name the thing as you did then. Chats older than the days in Settings are
+  deleted, unless you pinned them. A project does not see chats from outside it.
+- **Nothing in a public question.** Tick Earlier chats, or add `--memory`. Then only public chats count.
+- **One question without it:** untick Earlier chats, or add `--no-memory`. For all: `ask memory off`.
+
 ## Other things
 - **The dashboard says Signed out.** Run `ask dashboard`. Its link works once, for a minute.
 - **Port 8377 is taken.** Change `port` under `[dashboard]` in `policy.toml`, then `ask daemon stop`.

@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from airouter import config, daemon, facts, secrets
-from airouter.types import Usage
+from airouter import config, daemon, facts, secrets, session
+from airouter.types import Decision, Request, Usage
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 pytestmark = pytest.mark.skipif(not Path(CHROME).exists(), reason="Chrome is not installed")
@@ -263,6 +263,42 @@ async def test_dashboard_in_a_real_browser(isolated, monkeypatch, tmp_path):
                 "document.querySelector('#tier-note').textContent"
             )  # still chosen
             await c.shot("web-answer")
+            s = session.Session()  # notes from earlier chats
+            for said, chat in (
+                ("The chess club meets on Tuesdays in the old mill", "a" * 32),
+                ("The chess club moved from Tuesdays to Thursdays <i>", "b" * 32),
+            ):
+                made = Decision(tier="private", task="chat", candidates=[])
+                s.store.save_answer("ask", "ollama/x", Request(prompt=said, chat=chat, tier="private"), made, "Noted.")
+            s.close()
+            await c.go(base)
+            await c.until("document.querySelector('#memory')?.checked")
+            await c.js(
+                "{const t=document.querySelector('#tier'); t.value='public'; t.dispatchEvent(new Event('change'))}"
+            )
+            assert not await c.js("document.querySelector('#memory').checked")  # a person has to say so for these
+            await c.js(
+                "{const t=document.querySelector('#tier'); t.value='private'; t.dispatchEvent(new Event('change'))}"
+            )
+            await c.js(
+                "document.querySelector('#prompt').value='When does the chess club meet?'; document.querySelector('#ask').requestSubmit()"
+            )
+            await c.until("document.querySelectorAll('.memory li').length === 2")
+            await c.js("document.querySelector('.memory').open = true")
+            assert not await c.js("document.querySelector('.memory li i')")
+            await c.shot("memory")
+            await c.js("document.querySelector('.memory [data-do=pin]').click()")
+            await c.until("document.querySelector('.memory [data-do=unpin]')")
+            await c.js("document.querySelector('.memory [data-do=replaced]').click()")
+            await c.until("!document.querySelector('.memory [data-do=replaced]')")
+            await c.js("document.querySelectorAll('.memory [data-do=leave-out]')[1].click()")
+            await c.until("document.querySelectorAll('.memory li').length === 1")
+            await c.js("location.reload()")
+            await c.until("document.querySelector('#forget') && document.querySelector('.memory li')")
+            await c.js("document.querySelector('.memory').open = true")
+            await c.shot("memory-again")
+            await c.js("window.confirm = () => true; document.querySelector('#forget').click()")
+            await c.until("document.querySelector('#empty') && !location.search")
             await c.go(f"{base}/models")
             await c.js(
                 "window.confirm = () => true; document.querySelector('form[hx-post=\"/models/disable\"] button').click()"

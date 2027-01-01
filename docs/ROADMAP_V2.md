@@ -43,6 +43,8 @@ billing rules and approvals stay above all four, and no model gets tools.
    Built in 1.12.0
 6. **Always at hand.** A shortcut from any app and a menu bar item. It turned out to need no macOS permission.
    It adds a login item, so it asks first. Built in 1.13.0
+7. **Earlier chats in new ones.** A few fitting lines from saved chats instead of the whole history, for a new chat or another
+   model. Chosen with words and links, without a model, and shown under the answer. Built in 1.14.0
 
 ## Left out
 Larger local models by default, asking several models each time, answers reused for questions that only look alike, models that

@@ -39,6 +39,7 @@ answers with models that run on the Mac, and shows its reasons.</p>
 | ⚡ **Instant when it can be** | Sums, units, dates and time zones are worked out exactly, without a model. |
 | 📄 **Reads what you have** | PDFs, scans and screenshots, read on this Mac. Paste a screenshot into Chat and ask. |
 | 🔎 **Finds anything** | One search over your chats, mail, calendar, reminders, notes and files, while you type. |
+| 🧠 **Remembers earlier chats** | A new chat, or another model, gets a few short notes from your earlier chats instead of the whole history. You see which ones, and can remove any. |
 | ☀️ **Plans your day** | Finds mail that needs you, promises, deadlines and clashes. It reads Mail and Calendar and cannot send or change anything. |
 | 🪙 **Free unless you decide** | Only models on a reviewed list can be called. Claude, OpenAI, Gemini and Grok work with your own key, by name only, up to a monthly limit you set. |
 | 🔍 **Shows its reasons** | Every answer can tell you which model gave it, and why, factor by factor. |
@@ -139,6 +140,7 @@ ask find budget tomorrow            # search chats, mail, calendar, reminders, n
 ask find "what does Priya need" --ask   # a model on this Mac answers from what is found
 ask web on                          # let public questions look up facts on Wikipedia, off until then
 ask "Who won the 2026 World Cup?" --public --web   # the answer names its pages
+ask memory                          # notes from earlier chats: on, off, pin 12, replaced 12 40
 ask history giraffe                 # search past questions, a number shows one in full
 ask history 12 --save chat.md       # that whole conversation as markdown
 ask again 12 --model ollama/qwen3.5:2b   # or --prompt "reworded". The privacy tier stays
@@ -151,7 +153,7 @@ ask backup list                     # daily copies, seven kept. Also: now, resto
 ask menu on                         # a shortcut from any app and a menu bar item. Asks first, needs no permission
 ask daemon install                  # optional: macOS starts Hearth when needed. Asks first
 ```
-In chat, `/edit` asks your last question again reworded, `/again` tries another model and `/save` writes markdown.
+`ask forget 12` deletes that whole conversation, after a question. In chat, `/edit` asks your last question again reworded, `/again` tries another model and `/save` writes markdown.
 
 Also: `models`, `review`, `status`, `logs`, `audit --verify`, `note`, `clear-cache`, `delegate`.
 

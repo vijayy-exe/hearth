@@ -70,6 +70,14 @@ and Apple Reminders in `desk.db`, and file passages in the index of `ask index`.
 SQLite triggers keep them in step, so no code can forget to. An index holds words and positions, not the text. For each
 word of a question it asks every place which rows have it. A rare word is worth more, counted over all places together.
 
+## Earlier chats
+`store/graph.py` keeps one table of links: an answer used a file, recalled another answer, or was replaced or pinned by a
+person. Triggers remove a link with its answer. Which turn follows which is read from the answers. The table holds no
+text and no privacy label.
+`context.py` has two steps. `gather` finds candidates with the word index, then follows links. `fit` writes the lines for
+one model, within its budget. Both read the label of every source again from the answer itself, and the router calls
+`fit` anew for each model it tries. `providers/base.py` puts the lines right before the question, as one JSON string.
+
 ## PDFs and pictures
 `reader.py` starts `reader.js` in a sandbox, with `osascript`, PDFKit and Vision, which are all part of macOS. The bytes go in
 on standard input and JSON with text comes out. A PDF page with fewer than 20 characters is read as a picture. Every way

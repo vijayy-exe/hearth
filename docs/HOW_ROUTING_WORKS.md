@@ -39,10 +39,27 @@ possible price fits in what is left of your monthly limit. If it fails, nothing 
 For public questions, cloud models go before local ones. Change that in Settings, or with `public_order`.
 
 ## What a local model reads in a long chat
-A model on this Mac reads the earlier turns again for each question. So it gets the last turn, turns with an attached file,
-then earlier turns that share words with the question, then the newest others, up to about 4,000 characters. The saved
-conversation stays whole. Cloud models get up to 12,000 characters. If a local model has forgotten something, name it in
-your question.
+A model on this Mac reads the earlier turns again for each question. So it gets the last turn, the files, the first turn,
+then turns that share words with the question, then the newest others in short form. A long file is cut to its beginning
+and the parts that fit the question, and the text says so. The saved conversation stays whole.
+
+## What a model gets from your earlier chats
+In a new chat, or after a switch to another model, Hearth looks in your saved chats and notes for what fits the question.
+It uses words and links between chats, and no model. The fitting ones go in front of the question as a few dated lines.
+
+| Model | Lines from earlier chats | With the chat itself |
+|---|---|---|
+| `qwen3.5:2b` and smaller, on this Mac | up to 1,600 characters | up to 5,200 |
+| `qwen3.5:4b`, on this Mac | up to 2,400 | up to 5,200 |
+| A free cloud model | up to 2,400 | up to 6,000 |
+| A paid model | up to 4,000 | up to 12,000 |
+
+- **Private questions** use them by default, for models on this Mac only. Turn that off with `ask memory off`.
+- **Public questions** use them only if you tick Earlier chats or add `--memory`, and then only what was public from the start.
+- **A project** keeps to itself. Its chats are not used outside it, and it gets nothing from outside.
+- **Left out:** mail, calendar and files themselves, answers you marked as bad, and, for cloud models, anything that looks like a key.
+- Under each answer you see what was used and how many were held back. You can ask again without one of them, pin it, or
+  say that a newer one replaced it. `ask why` shows the same.
 
 ## 4. If a model fails
 Hearth tries at most two others in the same tier, and only if no text has arrived yet. After that it stops and says so,

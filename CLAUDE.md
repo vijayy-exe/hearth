@@ -26,9 +26,12 @@ Project: Hearth (folder `ai-router`, package `airouter`), CLI `ask`. Read `docs/
 11. `menubar.swift` registers one key and never watches the keyboard, other apps, the screen or the clipboard. It asks macOS for no
     permission, shows only Hearth's own page, and starts only Hearth's own command.
 12. Model IDs and free limits change. Verify against vendor consoles and `ollama list`; never invent IDs.
+13. `context.py` gives a model lines from earlier chats. The tier, project and trust of each source are read from the source itself,
+    when it is found and again for each model, and never from a link or a copy. Private sources go to models on this Mac only. A
+    public question uses them only when a person says so for that question. Mail, calendar and files are never a source.
 
 ## Status
-All phases of `docs/ROADMAP_V1_1.md` are built, then paid models and the assistant (1.2.0). `docs/ROADMAP_V2.md` is next, all six phases are built. The license is MIT. `config/` holds shipped defaults: never put
+All phases of `docs/ROADMAP_V1_1.md` are built, then paid models and the assistant (1.2.0). `docs/ROADMAP_V2.md` is next, all seven phases are built. The license is MIT. `config/` holds shipped defaults: never put
 personal dates, keys or enabled cloud models there. The account holder's settings are in `~/.config/hearth`. Tests: `make check`,
 and `uv run pytest -m live` with Ollama running. Add a test for every rule above before changing related code.
 
